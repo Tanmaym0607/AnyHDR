@@ -1,0 +1,55 @@
+name: AnyHDR stable release
+on:
+  push:
+    tags: ['v*.*.*', '!v1.0.0']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      ANYHDR_RELEASE_REPO: ${{ github.repository }}
+      ANYHDR_CHROME_LISTING: ${{ vars.ANYHDR_CHROME_LISTING }}
+      ANYHDR_EDGE_LISTING: ${{ vars.ANYHDR_EDGE_LISTING }}
+      ANYHDR_FIREFOX_LISTING: ${{ vars.ANYHDR_FIREFOX_LISTING }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Package release
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Use vMAJOR.MINOR.PATCH' }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $env:Version = $version
+          ./scripts/build.ps1 -Publish -PackageOnly
+          dotnet tool install vpk --tool-path .build/vpk --version 1.2.161
+          if ($LASTEXITCODE) { throw 'Tool installation failed' }
+          .build/vpk/vpk pack --packId AnyHDR --packVersion $version --packDir artifacts/AnyHDR --mainExe AnyHDR.exe --icon src/LumaForge.App/Brand/AnyHDR.ico --outputDir Releases
+          if ($LASTEXITCODE) { throw 'Installer packaging failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          compression-level: 0
+          path: |
+            Releases/AnyHDR-win-Setup.exe
+            Releases/releases.win.json
+            Releases/*-full.nupkg
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+      - name: Publish complete release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test -s AnyHDR-win-Setup.exe && test -s releases.win.json && test -s AnyHDR-"${GITHUB_REF_NAME#v}"-full.nupkg || exit 1
+          sha256sum AnyHDR-win-Setup.exe releases.win.json *-full.nupkg > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes SHA256SUMS.txt AnyHDR-win-Setup.exe releases.win.json *-full.nupkg
+

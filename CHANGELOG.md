@@ -1,0 +1,11 @@
+# AnyHDR 1.0
+
+Version 1.0.0 · First public Windows x64 release by Tanmay Mathur.
+
+- GPU SDR-to-HDR processing, HDR correction and passthrough with per-game profiles and saved image presets.
+- Automatic Windows HDR management, configurable shortcuts, desktop gamma curves and power policies.
+- Browser Companion 0.6.3, local video handling, frame export and recording compatibility settings.
+
+Download AnyHDR-win-Setup.exe. The binaries are unsigned. Verify against SHA256SUMS.txt. The full NuGet package and releases.win.json serve automatic updates. Browser setup requires manual installation. Driver, display and capture support vary.
+
+[Corresponding source and build instructions](https://github.com/Tanmaym0607/AnyHDR/tree/v1.0.0)

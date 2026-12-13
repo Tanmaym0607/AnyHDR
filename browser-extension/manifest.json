@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "AnyHDR Companion",
+  "version": "0.6.3",
+  "optional_host_permissions": ["https://*/*","http://*/*"],
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv9waHh8dOuzz1UIv4DUcBhbwnzFWtB5MfzlwPAEQ0B2TOj47u2bH7UfPBT+tCn5wyZV1igV66RczTDSfxDSyloWJBZ4WQh6SeyPTefG5OiH+QzkYDU4VWS2nOiiqxwR7U+l+k2wyPabkL835FMa5s2kf39/uPiYcI8T32Ea9H5kXp/Ct04V5XNhyIp3oRXMfW2aQrdl4QEPtUPTAJNzNc0MLfdewNu2XqSgW3HFpTmZvLrGR4KAFdXVAyEoxeGcOnx5FqSC/6QjQ5p5QTy2BJkq0cRAhKUOM2T0OUX5Py9IKv1eiklDp+Z4tCCbB8JO3DmEh1tR88rZPiKgQ84+7qQIDAQAB",
+  "description": "YouTube and user-selected video tab detection for AnyHDR. No browsing history leaves this computer.",
+  "permissions": ["nativeMessaging", "webNavigation", "alarms", "storage", "activeTab", "scripting"],
+  "host_permissions": ["https://www.youtube.com/*"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{"matches":["https://www.youtube.com/*"],"js":["formats.js"],"run_at":"document_start","world":"MAIN"},{"matches": ["https://www.youtube.com/*"], "js": ["content.js"], "run_at": "document_start"}],
+  "action": {"default_popup": "popup.html", "default_title": "AnyHDR"}
+}

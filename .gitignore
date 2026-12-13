@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+.build/
+artifacts/
+*.user
+
+Releases/
+*.pdb
+*.zip
+.env*
+*.pfx
+*.key

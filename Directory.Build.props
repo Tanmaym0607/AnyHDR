@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+    <Version Condition="'$(Version)' == ''">1.0.0</Version>
+    <Authors>Tanmay Mathur</Authors>
+    <Company>Tanmay Mathur</Company>
+    <Product>AnyHDR</Product>
+    <Copyright>Copyright © 2026 Tanmay Mathur and respective contributors</Copyright>
+    <DebugType>none</DebugType>
+    <ANYHDR_RELEASE_REPO Condition="'$(ANYHDR_RELEASE_REPO)' == ''">Tanmaym0607/AnyHDR</ANYHDR_RELEASE_REPO>
+  </PropertyGroup>
+</Project>

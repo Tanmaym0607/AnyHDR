@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>AnyHDR</title>
+<style>
+  body { margin:0; background:black; color:white; font:18px system-ui; }
+  video { display:block; width:100vw; height:100vh; }
+  p { position:absolute; top:12%; left:10%; right:10%; text-align:center; pointer-events:none; text-shadow:0 1px 4px black; }
+</style>
+<video controls autoplay playsinline></video>
+<p hidden></p>
+<script>
+  const video = document.querySelector("video");
+  const notice = document.querySelector("p");
+  const params = new URLSearchParams(location.hash.slice(1));
+  const id = params.get("id");
+  const file = new URL(params.get("file"));
+  if (!/^[a-f0-9]{12}$/.test(id) || file.protocol !== "file:" || file.host) throw Error("Invalid local session");
+  function report(state, message = "") {
+    document.title = "AnyHDR " + id + " " + state;
+    notice.textContent = message;
+    notice.hidden = !message;
+  }
+  report("Loading");
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata=new MediaMetadata({title:"AnyHDR local playback"});
+  video.onplaying = () => report(video.videoWidth ? "Playing" : "Audio",video.muted?"Playing muted. Use the speaker control to enable audio.":"");
+  video.onvolumechange = () => { if (!video.muted && !video.paused) notice.hidden=true; };
+  video.onpause = () => report(video.ended ? "Ended" : "Paused");
+  video.onended = () => report("Ended");
+  video.onerror = () => report("Unsupported", "Edge could not decode this video. Open it with your default player in AnyHDR.");
+  video.src = file.href;
+  video.play().catch(async error => {
+    if (error.name==="NotAllowedError") {
+      video.muted=true;
+      try { await video.play(); return; } catch {}
+    }
+    if (!video.error && video.paused) report("Paused", "Press Play to start the video.");
+  });
+</script>
+</html>

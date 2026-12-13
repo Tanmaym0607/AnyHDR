@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>WinExe</OutputType><TargetFramework>net8.0-windows10.0.19041.0</TargetFramework><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms><Product>AnyHDR</Product><AssemblyTitle>AnyHDR</AssemblyTitle><AssemblyName>AnyHDR</AssemblyName><RootNamespace>LumaForge.App</RootNamespace><ApplicationIcon>Brand/AnyHDR.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest></PropertyGroup><ItemGroup><ProjectReference Include="../LumaForge.Platform/LumaForge.Platform.csproj" /><ProjectReference Include="../LumaForge.Engine/LumaForge.Engine.csproj" /></ItemGroup><ItemGroup><Resource Include="Brand/AnyHDR.png" /><Content Include="VideoPlayer.html" CopyToOutputDirectory="PreserveNewest" /><Content Include="../../licenses/*" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" /></ItemGroup><ItemGroup><None Update="support-links.json" CopyToOutputDirectory="PreserveNewest" /></ItemGroup><ItemGroup>
+  <PackageReference Include="Velopack" Version="1.2.161" />
+  <AssemblyMetadata Include="AnyHdrRepository" Value="$(ANYHDR_RELEASE_REPO)" />
+  <AssemblyMetadata Include="ChromeListing" Value="$(ANYHDR_CHROME_LISTING)" />
+  <AssemblyMetadata Include="EdgeListing" Value="$(ANYHDR_EDGE_LISTING)" />
+  <AssemblyMetadata Include="FirefoxListing" Value="$(ANYHDR_FIREFOX_LISTING)" />
+  <Content Include="../../BROWSER_SETUP.md" Link="BROWSER_SETUP.md" CopyToOutputDirectory="PreserveNewest" />
+  <Content Include="../../scripts/AnyHDR.user.js" Link="AnyHDR.user.js" CopyToOutputDirectory="PreserveNewest" />
+</ItemGroup></Project>
+

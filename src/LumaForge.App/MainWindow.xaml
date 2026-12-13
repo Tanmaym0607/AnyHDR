@@ -1,0 +1,469 @@
+<Window x:Class="LumaForge.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:local="clr-namespace:LumaForge.App" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="AnyHDR" Icon="Brand/AnyHDR.png" Width="1080" Height="820" MinWidth="850" MinHeight="600" Background="#0B1118" Foreground="#EAEDED" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True" SizeChanged="ShellSizeChanged" WindowStartupLocation="CenterScreen">
+ <Window.Resources>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Theme.xaml"/></ResourceDictionary.MergedDictionaries>
+  <local:BrowserModeLabel x:Key="ModeLabel"/><DataTemplate x:Key="ModeText"><TextBlock Text="{Binding Converter={StaticResource ModeLabel}}"/></DataTemplate>
+  <DataTemplate x:Key="GameChoice"><DockPanel Margin="5"><Image Source="{Binding GameIcon,IsAsync=True}" Width="20" Height="20" Margin="0,0,10,0"/><TextBlock Text="{Binding Label}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/></DockPanel></DataTemplate>
+  </ResourceDictionary>
+ </Window.Resources>
+ <DockPanel Background="#0B1118">
+  <Border DockPanel.Dock="Bottom" Background="#101923" Padding="16,10">
+   <DockPanel>
+    <TextBlock x:Name="DisplayBadge" DockPanel.Dock="Right" Foreground="#92E3EA" Margin="16,0,0,0" Text="Windows HDR"/>
+    <TextBlock x:Name="State" DockPanel.Dock="Right" MaxWidth="330" Foreground="#92E3EA" Margin="16,0,0,0" Text="Conversion off"/>
+    <TextBlock x:Name="Status" Text="Select a running game to begin." Foreground="#B7C9CE"/>
+   </DockPanel>
+  </Border>
+ <TabControl x:Name="Pages" SelectionChanged="PageChanged" TabStripPlacement="Left">
+  <TabControl.Template>
+   <ControlTemplate TargetType="TabControl">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <Border x:Name="rail" Width="212" Background="#101923" BorderThickness="0,0,1,0" BorderBrush="#22303D">
+      <DockPanel>
+       <StackPanel DockPanel.Dock="Top" Margin="14,24,0,27" Orientation="Horizontal">
+        <Image Source="Brand/AnyHDR.png" Width="38" Height="38"/>
+        <TextBlock x:Name="brand" Foreground="#92E3EA" Text="AnyHDR" Margin="10,0,0,0" FontWeight="SemiBold" FontSize="22" VerticalAlignment="Center"/>
+       </StackPanel>
+       <StackPanel DockPanel.Dock="Bottom" Name="details" Margin="18,14">
+        <TextBlock TextWrapping="Wrap" Text="Any game. A new dynamic range." FontSize="12" Margin="0,9" Foreground="#91A7B9"/>
+       </StackPanel>
+       <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+      </DockPanel>
+     </Border>
+     <Grid Grid.Column="1">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <DockPanel Margin="24,22,24,12">
+       <TextBlock Foreground="#F4F8FA" Text="{Binding SelectedItem.Header,RelativeSource={RelativeSource TemplatedParent}}" FontSize="26" FontWeight="SemiBold"/>
+
+      </DockPanel>
+      <ContentPresenter Grid.Row="1" x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
+     </Grid>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="Tag" Value="Compact">
+      <Setter TargetName="rail" Property="Width" Value="68"/>
+      <Setter TargetName="details" Property="Visibility" Value="Collapsed"/>
+      <Setter TargetName="brand" Property="Visibility" Value="Collapsed"/>
+     </Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate>
+  </TabControl.Template>
+   <TabItem x:Name="GamePage" Header="Game conversion" Tag="&#xE7FC;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,6,20,16">
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <DockPanel><TextBlock Style="{StaticResource Section}" Text="Selected game"/>
+      <TextBlock HorizontalAlignment="Right" Foreground="#9AB3C6" Text="{Binding Text,ElementName=MenuField,StringFormat=Game menu  ·  {0}}"/></DockPanel>
+    <DockPanel>
+         <Button DockPanel.Dock="Right" x:Name="ConversionToggle" Content="HDR" FontWeight="Bold" Background="#92E3EA" Foreground="#102731" MinWidth="100" ToolTip="Turn SDR-to-HDR game conversion on" Click="StartConversion"/>
+         <DockPanel><Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshApps"/><ComboBox x:Name="RunningApps" ItemTemplate="{StaticResource GameChoice}" AutomationProperties.Name="Selected game" Tag="Select a running game" SelectionChanged="RunningAppChanged"/></DockPanel>
+    </DockPanel>
+    <TextBlock x:Name="ConversionCaption" Text="Conversion off · Windows HDR is managed separately." Foreground="#A6E9D4"/>
+    <TextBlock Text="For SDR games, turn off Auto HDR and RTX HDR before converting. For native HDR, confirm the source in Profiles." Foreground="#A5BACA" FontSize="13" Margin="0,5"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <DockPanel><TextBlock Style="{StaticResource Section}" Text="Image preset"/>
+      <TextBlock HorizontalAlignment="Right" Foreground="#9AB3C6" Text="{Binding Text,ElementName=CycleField,StringFormat=Cycle  ·  {0}}"/>
+     </DockPanel>
+    <ListBox x:Name="PresetPicker" AutomationProperties.Name="Image preset" Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="PickPreset">
+     <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+     <ListBox.ItemTemplate><DataTemplate>
+      <StackPanel>
+       <Rectangle Height="4" RadiusX="2" RadiusY="2" Margin="0,0,0,9">
+        <Rectangle.Style><Style TargetType="Rectangle">
+         <Setter Property="Fill" Value="#6A8298"/>
+         <Style.Triggers>
+          <DataTrigger Binding="{Binding}" Value="Accurate / Natural"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#81DED2" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+          <DataTrigger Binding="{Binding}" Value="Faithful"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#A6BCCA" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+          <DataTrigger Binding="{Binding}" Value="Cinematic"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#E5AC79" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+          <DataTrigger Binding="{Binding}" Value="Balanced"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#75BBF5" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+          <DataTrigger Binding="{Binding}" Value="Vivid"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#B696ED" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+          <DataTrigger Binding="{Binding}" Value="Punchy HDR"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#FF8B78" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+          <DataTrigger Binding="{Binding}" Value="Vibrant"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#EC81BE" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+         </Style.Triggers>
+        </Style></Rectangle.Style>
+       </Rectangle>
+       <TextBlock Text="{Binding}" FontWeight="SemiBold"/>
+      </StackPanel>
+     </DataTemplate></ListBox.ItemTemplate>
+     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+       <Border x:Name="tile" Margin="0,2,8,8" Padding="14,12" CornerRadius="9" Background="#1D3040" BorderBrush="#314553" BorderThickness="1">
+        <ContentPresenter/>
+       </Border>
+       <ControlTemplate.Triggers>
+        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="tile" Property="BorderBrush" Value="#7193A1"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter TargetName="tile" Property="Background" Value="#16414D"/><Setter TargetName="tile" Property="BorderBrush" Value="#92E3EA"/></Trigger>
+       </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+     </Style></ListBox.ItemContainerStyle>
+    </ListBox>
+    <WrapPanel>
+     <Button Content="+" ToolTip="Start a custom preset from current settings" Click="NewLook"/>
+     <TextBox x:Name="LookName" Width="160" MaxLength="32" AutomationProperties.Name="New preset name"/>
+     <Button Content="Save as new preset" Click="SaveLook"/>
+     <Button x:Name="DeleteLookButton" Content="Delete preset" Click="DeleteLook"/>
+    </WrapPanel>
+    <WrapPanel><Button x:Name="NextPreset" Content="Next preset" Click="CyclePreset"/><Button Content="⟲ Restore defaults" ToolTip="Restore built-in presets and Accurate / Natural tuning" Click="ResetTone"/><Button Content="Reload saved tone" Click="ReloadTone"/><Button Content="Export current frame…" Click="ExportFrame"/></WrapPanel>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+
+    <Expander x:Name="ImageControls" Header="Advanced image controls" Foreground="White"><StackPanel>
+    <CheckBox x:Name="Grade" Content="Advanced HDR correction" Click="GradeChanged" ToolTip="Adjust HDR color and black levels. On confirmed HDR, skip SDR reconstruction entirely."/>
+    <CheckBox x:Name="AdaptScene" Content="Reduce highlight expansion in bright scenes" Click="GradeChanged" ToolTip="Uses a small GPU luminance sample. Disable for a fixed response."/>
+    <TextBlock x:Name="GradeHint" Foreground="#A6E9D4" Margin="0,3,0,8"/>
+    <WrapPanel x:Name="CustomBase"><TextBlock VerticalAlignment="Center" Text="Base gamma"/><Button Content="Default (sRGB)" Click="ResetGameGamma"/><Button Content="Custom gamma" Click="CustomCurve"/></WrapPanel>
+    <TextBlock Text="In-game gamma" FontSize="17"/><WrapPanel x:Name="GammaButtons"/>
+    <DockPanel><TextBlock x:Name="GammaValue" Width="130" VerticalAlignment="Center"/><TextBox x:Name="GameNumber" Width="85"/><Button Content="⟲" ToolTip="Restore factory game gamma (sRGB)" Click="ResetGameGamma"/><Slider x:Name="GammaSlider" Minimum="1.8" Maximum="3" TickFrequency="0.05" SmallChange="0.05" LargeChange="0.10" IsMoveToPointEnabled="True" IsSnapToTickEnabled="True" Value="2.3" ValueChanged="ToneChanged"/></DockPanel>
+    <Canvas x:Name="CurveCanvas" Height="145" Background="#101B21" SizeChanged="GraphChanged" Margin="0,10" ClipToBounds="True"/>
+    <TextBlock x:Name="CurveCaption" Foreground="#99AEB4"/>
+    <TextBlock x:Name="TuningStatus" Foreground="#A6E9D4" Margin="0,5"/>
+    <Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <StackPanel x:Name="ToneLeft"/><StackPanel Grid.Column="1" x:Name="ToneRight"/>
+    </Grid>
+    <Expander Header="SDR game color correction" Foreground="#92E3EA" Margin="0,8">
+     <StackPanel>
+      <TextBlock Text="For confirmed SDR games using SDR gamma only and sRGB game gamma on this display."/>
+      <WrapPanel x:Name="GameColorButtons"/>
+      <TextBlock x:Name="GameColorHelp" Foreground="#B7C9CE"/>
+      <DockPanel x:Name="BlackControls" Visibility="Collapsed" Margin="0,6,0,12">
+     <TextBlock Text="Black restoration strength" VerticalAlignment="Center" Width="190"/>
+     <TextBlock x:Name="BlackLabel" VerticalAlignment="Center" Width="85" Foreground="#92E3EA"/>
+     <Button x:Name="ResetBlack" DockPanel.Dock="Right" Content="⟲" ToolTip="Reset black restoration to 30%" AutomationProperties.Name="Reset black restoration" Click="ResetBlackStrength"/>
+     <Slider x:Name="BlackSlider" Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="BlackChanged" AutomationProperties.Name="Black restoration strength"/>
+    </DockPanel>
+      <DockPanel x:Name="SdrColorOptions">
+       <TextBlock Text="SDR color profile" VerticalAlignment="Center" Width="180"/>
+       <ComboBox x:Name="SdrColors" SelectionChanged="SdrColorsChanged" AutomationProperties.Name="SDR color profile">
+        <ComboBoxItem Content="Automatic · follow the display’s SDR profile"/>
+        <ComboBoxItem Content="sRGB · keep Windows color handling"/>
+        <ComboBoxItem Content="P3 primaries · DCI-P3 / Display P3, desktop white"/>
+       </ComboBox>
+      </DockPanel>
+      <TextBlock x:Name="GameCurveLabel"/>
+      <Canvas x:Name="GameColorCurve" Height="94" SizeChanged="DesktopSizeChanged" ClipToBounds="True"/>
+      <TextBlock x:Name="GameColorState" Foreground="#92E3EA"/>
+      <TextBlock x:Name="GameDetails" Foreground="#B7C9CE"/>
+     </StackPanel>
+    </Expander>
+    <TextBlock Text="Instant comparison" FontSize="17"/><ComboBox x:Name="Compare" SelectionChanged="CompareChanged"/>
+    <TextBlock Text="Original shows the captured source inside the HDR desktop. It leaves Windows HDR enabled." Foreground="#99AEB4"/>
+    </StackPanel></Expander>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+
+    <Expander Header="Display and automation" Foreground="White"><StackPanel>
+    <DockPanel><Button DockPanel.Dock="Right" Content="Refresh displays" Click="RefreshDisplays"/><ComboBox x:Name="Displays" DisplayMemberPath="FriendlyName" SelectionChanged="DisplayChanged"/></DockPanel>
+    <TextBlock x:Name="DisplayInfo" Foreground="#99AEB4"/>
+    <CheckBox x:Name="ShowHdrPopups" Content="Show a brief popup when HDR starts or the preset changes" Click="PopupChanged"/>
+    <CheckBox x:Name="SyncWindows" Content="Enable Windows HDR for eligible games without a launch preference" Click="GameOptionsChanged"/>
+    <WrapPanel Margin="0,6"><TextBlock VerticalAlignment="Center" Text="Return to SDR after closing games" Margin="0,0,16,0"/><ComboBox x:Name="GameReturn" Width="155" SelectionChanged="ReturnChanged"/></WrapPanel>
+    <Expander Header="Display output · selected monitor" Foreground="White" Margin="0,10"><StackPanel>
+    <CheckBox x:Name="ReportedLimit" Content="Use reported HDR brightness and color limits" Click="PanelChanged"/>
+    <TextBlock Text="Measured peak in nits · 100–10,000, or 0 to clear the override"/>
+    <TextBox x:Name="MeasuredLimit" Text="0" LostFocus="PanelChanged" KeyDown="PanelKey"/>
+    <CheckBox x:Name="PreferPq" Content="Prefer 10-bit HDR10 output next session (experimental)" Click="PanelChanged"/>
+    <TextBlock x:Name="PanelHint" Foreground="#99AEB4"/>
+    </StackPanel></Expander>
+    </StackPanel></Expander>
+    </StackPanel></Border>
+   </StackPanel></ScrollViewer></TabItem>
+   <TabItem x:Name="ProfilesPage" Header="Profiles" Tag="&#xE8F1;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,6,20,16">
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Game library"/>
+    <TextBox AutomationProperties.Name="Search games" x:Name="ProfileSearch" Tag="Search games" TextChanged="SearchProfiles" ToolTip="Search profiles by game name"/>
+    <ListBox x:Name="Profiles" BorderThickness="0" MinHeight="120" MaxHeight="340" Margin="0,8" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="ProfileChanged">
+     <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style></ListBox.ItemContainerStyle>
+     <ListBox.ItemTemplate><DataTemplate><DockPanel Margin="4">
+      <CheckBox DockPanel.Dock="Right" Margin="12,0" VerticalAlignment="Center" Content="Allow conversion" IsChecked="{Binding ConversionAllowed,Mode=OneWay}" Click="SetProfileAllowed"/>
+      <Image Width="24" Height="24" Margin="0,0,12,0" Source="{Binding GameIcon,IsAsync=True}"/>
+      <StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding Description}" Foreground="#A6BAC0" FontSize="12"/></StackPanel>
+     </DockPanel></DataTemplate></ListBox.ItemTemplate>
+    </ListBox>
+    <WrapPanel><Button Content="Save running game" Click="SaveProfile"/><Button Content="Add game…" Click="NewProfile"/><Button x:Name="ScanGamesButton" Content="Refresh" Click="ScanLibraries"/><Button Content="Duplicate" Click="DuplicateProfile"/><Button Content="Remove profile" ToolTip="Remove from AnyHDR and keep the installed game" Click="DeleteProfile"/></WrapPanel>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Game settings"/>
+    <Grid Margin="0,6,0,0">
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="*"/>
+     </Grid.ColumnDefinitions>
+     <StackPanel>
+      <TextBlock Text="Game source"/>
+      <ComboBox x:Name="SourceOverride" IsEnabled="False" AutomationProperties.Name="Game source" SelectionChanged="GameSourceChanged">
+       
+       <ComboBoxItem Content="SDR game"/>
+       <ComboBoxItem Content="Native HDR"/>
+      </ComboBox>
+     </StackPanel>
+     <TextBlock Grid.Column="1" Text="→" FontSize="20" Foreground="#92E3EA"
+                VerticalAlignment="Bottom" Margin="12,0,12,8"/>
+     <StackPanel Grid.Column="2">
+      <TextBlock Text="Processing mode"/>
+      <ComboBox x:Name="ProfileMode" IsEnabled="False" AutomationProperties.Name="Processing mode" SelectionChanged="ProcessingModeChanged"/>
+     </StackPanel>
+    </Grid>
+    <TextBlock x:Name="GameSourceStatus" TextWrapping="Wrap" Foreground="#B7C9CE" Margin="0,2,0,6"/>
+    <CheckBox x:Name="ProfileWindowsHdr" Content="Enable Windows HDR on game launch" IsEnabled="False" Click="ProfileWindowsHdrChanged"/>
+    <CheckBox x:Name="ProfileAuto" Content="Automatically start conversion when HDR is active" IsEnabled="False" Click="ProfileAutoChanged"/>
+    <Button Background="#164C59" Content="Save profile and current tone" HorizontalAlignment="Left" IsEnabled="{Binding IsEnabled, ElementName=SourceOverride}" Click="UpdateProfile"/>
+    <Expander Foreground="White" Header="Edit profile and advanced settings"><StackPanel>
+    <TextBlock Text="Game name"/><TextBox x:Name="ProfileName"/><TextBlock Text="Game executable"/><TextBox x:Name="ProfileExe"/><TextBlock Text="Optional game-specific launcher (.exe) · holds HDR for up to 45 seconds during handoff"/><TextBox x:Name="LauncherExe"/><TextBlock Text="Alternate executables (one path or filename per line)"/><TextBox x:Name="ProfileAlternates" Height="58" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
+    <WrapPanel><Button Content="Inspect game HDR setting…" Click="InspectSource"/><TextBlock x:Name="Evidence" VerticalAlignment="Center" Foreground="#92E3EA"/></WrapPanel>
+    <Button HorizontalAlignment="Left" Content="Disable Windows Auto HDR in Graphics settings…" Click="OpenGraphicsSettings" ToolTip="Select this game in Windows, disable Auto HDR and restart the game."/>
+    </StackPanel></Expander>
+    </StackPanel></Border>
+    <WrapPanel><Button Content="Import profiles" Click="ImportProfiles"/><Button Content="Export profiles" Click="ExportProfiles"/></WrapPanel>
+   </StackPanel></ScrollViewer></TabItem>
+   <TabItem x:Name="DesktopPage" Header="Desktop" Tag="&#xE7F4;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,6,20,16">
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Desktop gamma"/>
+    <DockPanel Margin="0,6,0,0">
+     <Button DockPanel.Dock="Right" x:Name="ResetDesktopButton" Content="⟲ Restore defaults" ToolTip="Restore Windows default on this display" Click="ResetDesktop"/>
+     <CheckBox x:Name="DesktopEnabled" VerticalAlignment="Center" Content="Enable color correction" Click="DesktopEnabledChanged"/>
+    </DockPanel>
+    <WrapPanel x:Name="DesktopButtons" Margin="0,4,0,8">
+     <WrapPanel.Resources>
+      <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+       <Setter Property="BorderBrush" Value="#42636B"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="Outline" CornerRadius="7" BorderThickness="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" Padding="{TemplateBinding Padding}">
+         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="#92E3EA"/></Trigger>
+         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Outline" Property="BorderBrush" Value="White"/></Trigger>
+         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Outline" Property="Background" Value="#176571"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+     </WrapPanel.Resources>
+    </WrapPanel>
+    <TextBlock x:Name="ColorHelp" Foreground="#B7C9CE" Margin="0,0,0,6"/>
+    <DockPanel x:Name="FixedDesktop" Margin="0,4,0,8">
+     <TextBlock Text="Custom desktop gamma" Width="190" VerticalAlignment="Center"/>
+     <Button DockPanel.Dock="Right" x:Name="ResetCustom" Content="⟲" ToolTip="Reset custom desktop gamma to 2.2" Click="ResetCustomGamma"/>
+     <TextBox x:Name="DesktopNumber" Width="85" AutomationProperties.Name="Custom desktop gamma"/>
+     <Slider SmallChange=".05" LargeChange=".1" IsMoveToPointEnabled="True" x:Name="DesktopCustom" Minimum="1" Maximum="6" TickFrequency="0.05" IsSnapToTickEnabled="True" Value="2.3" ValueChanged="DesktopCustomChanged" VerticalAlignment="Center" AutomationProperties.Name="Desktop gamma slider"/>
+    </DockPanel>
+    
+    <UniformGrid x:Name="ContextCurves" Columns="3" Visibility="Collapsed"/>
+    <TextBlock x:Name="CurveLabel" Foreground="#99AEB4" Margin="0,0,0,5"/>
+    <Canvas x:Name="DesktopCurve" Height="94" Background="#101B21" SizeChanged="DesktopSizeChanged" ClipToBounds="True"/>
+    <TextBlock x:Name="DesktopState" Margin="0,8,0,3" Foreground="#92E3EA"/>
+    <TextBlock x:Name="ColorProtection" Foreground="#B7C9CE"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Display"/>
+    <WrapPanel><Button x:Name="WindowsToggle" Content="Windows HDR" Click="SwitchWindows"/><Button x:Name="RestoreDesktopButton" Content="Restore desktop state" ToolTip="Release color correction for this display and keep its preset. Game and video requests stay active." Click="RestoreState"/></WrapPanel>
+    <CheckBox x:Name="ProtectVideo" Content="Suspend fixed desktop gamma during unknown video playback (recommended)" Click="VideoChanged"/>
+    <Expander Header="Advanced color diagnostics" Margin="0,3,0,6" Foreground="#92E3EA">
+     <StackPanel Margin="12,6">
+      
+      <TextBlock x:Name="ColorDetails" Margin="0,6" Foreground="#B7C9CE"/>
+     </StackPanel>
+    </Expander>
+    </StackPanel></Border>
+   </StackPanel></ScrollViewer></TabItem>
+   <TabItem x:Name="VideoPage" Header="Video" Tag="&#xE714;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,6,20,16">
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Video HDR"/>
+    <TextBlock x:Name="VideoState" Foreground="#92E3EA" Margin="0,0,0,8" TextWrapping="Wrap"/>
+    <TextBlock Text="Native HDR Only requires HDR metadata. Smart also requests HDR for eligible RTX video." Foreground="#99AEB4"/>
+    <CheckBox x:Name="Configured" Content="I enabled RTX Video HDR in NVIDIA settings (AC power only)" Click="VideoChanged"/>
+    <CheckBox x:Name="ProtectRtxGamma" Content="Pause desktop gamma during eligible RTX Video HDR playback" Click="VideoChanged"
+              ToolTip="Restores display calibration during eligible browser or local playback. Applies to Custom, Adaptive and fixed gamma. NVIDIA enhancement status cannot be verified."/>
+    <WrapPanel Margin="0,6"><TextBlock VerticalAlignment="Center" Text="Return to SDR after closing video" Margin="0,0,16,0"/><ComboBox x:Name="VideoReturn" Width="155" SelectionChanged="ReturnChanged"/></WrapPanel>
+    <Button HorizontalAlignment="Left" Content="⟲ Restore defaults" ToolTip="Reset browser and video policies" Click="ResetBrowser"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Browser playback"/>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <StackPanel Margin="0,0,8,0"><TextBlock Text="HDR mode"/><ComboBox x:Name="GlobalMode" ItemTemplate="{StaticResource ModeText}" SelectionChanged="VideoChanged"/></StackPanel>
+     <StackPanel Grid.Column="1"><TextBlock Text="Browser for setup"/><ComboBox x:Name="SetupBrowser" SelectionChanged="SetupBrowserChanged" ToolTip="Playback detection runs in all connected browsers."/></StackPanel>
+    </Grid>
+    <TextBlock Text="Browser companion" FontWeight="SemiBold" Margin="0,10,0,4"/>
+    <TextBlock x:Name="ConnectionStatus" Foreground="#92E3EA" TextWrapping="Wrap"/>
+    <TextBlock x:Name="PlaybackStatus" TextWrapping="Wrap" Foreground="#B7C7D6" Margin="0,4"/>
+    <WrapPanel><Button x:Name="VideoResume" Content="Resume automation" Click="ResumeVideo"/>
+     <Button x:Name="InstallButton" Content="Install extension" Click="SetupCompanion"/>
+     <Button Content="ⓘ" FontSize="18" Padding="8,3" VerticalAlignment="Center" Click="OpenPlaybackGuide" ToolTip="Browser installation guide" AutomationProperties.Name="Browser installation guide"/>
+    </WrapPanel>
+    <TextBlock x:Name="SetupSteps" TextWrapping="Wrap" Foreground="#92E3EA"/>
+    <Expander x:Name="BrowserAdvanced" Header="Advanced browser settings" Margin="0,8,0,0">
+     <StackPanel>
+      <CheckBox x:Name="Companion" Content="Use the native browser companion" Click="OptionsChanged"/>
+      <Button Content="Open extension folder" HorizontalAlignment="Left" Click="OpenCompanion"/>
+      <TextBlock TextWrapping="Wrap" Text="Optional fallback for userscript managers. Create a script, paste the copied code, save and reload the page. This can miss hidden HDR formats."/>
+      <Button HorizontalAlignment="Left" Content="Copy userscript and enable markers" Click="CopyVideoScript"/>
+     </StackPanel>
+    </Expander>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Local playback"/>
+<ComboBox x:Name="LocalMode" ItemTemplate="{StaticResource ModeText}" SelectionChanged="VideoChanged"/>
+    <WrapPanel><Button x:Name="PlayEdge" Content="Play in Edge" Click="OpenLocalVideo"/><Button Content="Open in default player" Click="OpenLocalVideo"/><Button Content="End local HDR session" Click="EndLocalVideo"/></WrapPanel>
+    <TextBlock Text="Open an MP4 or MOV here to prepare HDR before playback. For Smart on AC, use Edge with graphics acceleration enabled. If your default player does not report when playback ends, end the session manually." Foreground="#99AEB4" TextWrapping="Wrap"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+
+    <Expander Header="Advanced video settings" Foreground="White" Margin="0,12"><StackPanel>
+    <CheckBox x:Name="ProbeYouTube" Content="Check for hidden YouTube HDR formats" Click="VideoChanged"/>
+    <TextBlock Text="Native HDR Only may briefly switch to HDR and reload once during playback. The check expires after 10 seconds."/>
+    <CheckBox x:Name="VideoMarkers" Content="Accept playback markers from the optional AnyHDR userscript" Click="VideoChanged"/>
+    <CheckBox x:Name="NativeBattery" Content="Allow native HDR on battery" Click="VideoChanged"/>
+    <CheckBox x:Name="BackgroundPlayback" Content="Include background video" Click="VideoChanged"/>
+    <TextBlock Text="Video activation delay (seconds, 0–30)"/><TextBox x:Name="VideoDelay" LostFocus="VideoChanged"/>
+    <TextBlock x:Name="BrowserStatus" TextWrapping="Wrap" Margin="0,14" Foreground="#A6E9D4"/>
+    </StackPanel></Expander>
+    </StackPanel></Border>
+   </StackPanel></ScrollViewer></TabItem>
+   <TabItem x:Name="RecordingPage" Header="Recording" Tag="&#xE722;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,6,20,16">
+     <StackPanel.Resources>
+      <Style TargetType="Expander"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
+       <Border Margin="0,0,0,10" CornerRadius="12" Background="#151F2A" Padding="15,12"><StackPanel>
+        <ToggleButton HorizontalContentAlignment="Stretch" IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" Content="{TemplateBinding Header}">
+         <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><DockPanel Background="Transparent">
+          <Border DockPanel.Dock="Right" VerticalAlignment="Center" BorderBrush="#53636F" BorderThickness="1" CornerRadius="15" Padding="15,5" Margin="12,0,0,0" x:Name="Pill"><TextBlock Text="Setup" Foreground="#DAEFF3" x:Name="PillText" FontWeight="SemiBold"/></Border>
+          <ContentPresenter/></DockPanel><ControlTemplate.Triggers>
+           <Trigger Property="IsChecked" Value="True"><Setter TargetName="PillText" Property="Text" Value="Close"/></Trigger>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Background" Value="#245562"/></Trigger>
+           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Pill" Property="BorderBrush" Value="#92E3EA"/></Trigger>
+          </ControlTemplate.Triggers></ControlTemplate></ToggleButton.Template>
+        </ToggleButton>
+        <ContentPresenter x:Name="Body" Visibility="Collapsed"/>
+       </StackPanel></Border>
+       <ControlTemplate.Triggers><Trigger Property="IsExpanded" Value="True"><Setter TargetName="Body" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter></Style>
+     </StackPanel.Resources>
+     <Border Background="#151F2A" CornerRadius="12" Padding="15,12" Margin="0,0,0,10"><StackPanel>
+      <DockPanel><CheckBox DockPanel.Dock="Right" x:Name="ExternalCapture" AutomationProperties.Name="Recording compatibility" Click="CaptureChanged" VerticalAlignment="Center" Margin="10,0,0,0">
+       <CheckBox.Template><ControlTemplate TargetType="CheckBox"><Border x:Name="Track" Background="#43535E" Width="48" Height="26" CornerRadius="13" Padding="2" BorderThickness="1">
+        <Ellipse x:Name="Knob" Fill="White" Width="20" HorizontalAlignment="Left"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Track" Property="Background" Value="#008EAB"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/></Trigger>
+         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Track" Property="BorderBrush" Value="White"/></Trigger></ControlTemplate.Triggers></ControlTemplate></CheckBox.Template>
+      </CheckBox><StackPanel><TextBlock Text="Recording compatibility" FontSize="15" FontWeight="SemiBold"/>
+      <TextBlock Text="Allow screen capture tools to see the processed output." Foreground="#B5C6D1" Margin="0,2,0,0"/></StackPanel></DockPanel>
+      <TextBlock Text="Capture method" FontWeight="SemiBold" Margin="0,10,0,0"/>
+      <ComboBox x:Name="CaptureMethod" AutomationProperties.Name="Capture method" SelectionChanged="CaptureChanged" Margin="0,5,0,6">
+       <ComboBoxItem Content="Automatic (Recommended)"/><ComboBoxItem Content="Desktop capture · hide window from source lists"/>
+      </ComboBox><TextBlock x:Name="CaptureState" Foreground="#92E3EA"/>
+     </StackPanel></Border>
+     <Expander >
+      <Expander.Header><DockPanel><Border Width="38" Height="38" Background="#20343F" CornerRadius="8" Margin="0,0,12,0"><Path Data="M1 5 H14 V17 H1 Z M14 9 L21 5 V17 L14 13 Z" Stroke="#69E3EC" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+       <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" FontSize="15" Text="OBS Studio"/><TextBlock x:Name="ObsSummary" Foreground="#B5C6D1" Margin="0,2,0,0"/></StackPanel></DockPanel></Expander.Header>
+      <StackPanel Margin="50,10,0,0"><TextBlock Text="1. Enable compatibility and start processing. Add Window Capture → AnyHDR · Processed HDR. Choose Windows 10 (1903 and up), exact title match and disable Force SDR if shown."/>
+       <TextBlock Margin="0,6" Text="2. If missing or black, restore the game and try Display Capture on the HDR monitor with Windows capture, then DXGI. Check the preview for private windows. Game Capture may show the original game."/>
+       <TextBlock Text="3. For HDR choose Settings → Advanced → Video → P010, Rec. 2100 (PQ), Limited. Record MKV using HEVC Main10 or 10-bit AV1. Avoid extra PQ filters."/>
+       <TextBlock Margin="0,6" Text="For SDR streaming or recording select NV12, Rec. 709, Limited and H.264. Keep HDR input detection on and let OBS tone map once. Check highlights in a test clip."/>
+       <Button x:Name="OpenObs" HorizontalAlignment="Left" Content="Open OBS Studio" Click="OpenRecorder"/></StackPanel>
+     </Expander>
+     <Expander >
+      <Expander.Header><DockPanel><Border Width="38" Height="38" Background="#20343F" CornerRadius="8" Margin="0,0,12,0"><Path Data="M1 3 H21 V17 H1 Z M11 17 V21 M6 21 H16 M9 7 V13 L14 10 Z" Stroke="#69E3EC" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+       <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" FontSize="15" Text="NVIDIA ShadowPlay"/><TextBlock x:Name="NvSummary" Foreground="#B5C6D1" Margin="0,2,0,0"/></StackPanel></DockPanel></Expander.Header>
+      <StackPanel Margin="50,10,0,0"><TextBlock Text="Enable the NVIDIA overlay. In Alt+Z → Settings → Video capture, enable Desktop capture if offered. It can include private windows. Direct game recording may capture only the original game."/>
+       <TextBlock Margin="0,6" Text="Alt+F9 starts or stops recording. Alt+Shift+F10 toggles Instant Replay. Alt+F10 saves a replay. Alt+R toggles statistics. Bindings can vary."/>
+       <TextBlock Text="Start with Windows HDR on. Select HEVC or AV1 if supported and verify 10-bit PQ and changed highlights in both clips. If processing is missing use OBS Window Capture."/>
+       <CheckBox x:Name="OverlayCompatibility" Content="NVIDIA FPS compatibility (experimental)" Click="OverlayChanged"/>
+       <TextBlock Foreground="#B5C6D1" Text="If Alt+R drops to N/A, try keeping one original game pixel visible near the lower-right corner. Works independently of recording. Driver telemetry may still be unavailable."/>
+       <Button x:Name="OpenNv" HorizontalAlignment="Left" Content="Open NVIDIA App" Click="OpenRecorder"/></StackPanel>
+     </Expander>
+     <Expander >
+      <Expander.Header><DockPanel><Border Width="38" Height="38" Background="#20343F" CornerRadius="8" Margin="0,0,12,0"><Path Data="M4 6 Q11 3 18 6 L21 17 Q20 21 16 16 H6 Q2 21 1 17 Z M5 10 H9 M7 8 V12 M14 11 H15 M17 9 H18" Stroke="#69E3EC" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+       <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" FontSize="15" Text="Windows Recording"/><TextBlock Text="Game Bar and Snipping Tool" Foreground="#B5C6D1" Margin="0,2,0,0"/></StackPanel></DockPanel></Expander.Header>
+      <StackPanel Margin="50,10,0,0"><TextBlock Text="Win+Alt+R records the active app with Game Bar. It may miss the processed surface. Win+Shift+R opens Snipping Tool recording on supported Windows versions. Select the game region and return focus to the game."/>
+       <TextBlock Margin="0,6" Text="Check a short clip for missing processing or clipped highlights. HDR metadata and SDR tone mapping are unverified. Use OBS for explicit color controls."/></StackPanel>
+     </Expander>
+     <Expander x:Name="CaptureAdvanced" Expanded="CaptureExpanded">
+      <Expander.Header><DockPanel><Border Width="38" Height="38" Background="#20343F" CornerRadius="8" Margin="0,0,12,0"><Path Data="M1 4 H21 V20 H1 Z M2 12 H6 L9 7 L13 17 L16 12 H20" Stroke="#69E3EC" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+       <StackPanel VerticalAlignment="Center"><TextBlock FontWeight="SemiBold" FontSize="15" Text="Advanced capture diagnostics"/></StackPanel></DockPanel></Expander.Header>
+      <StackPanel Margin="50,10,0,0"><TextBlock x:Name="CaptureDetails" TextWrapping="Wrap" Foreground="#B5C6D1"/></StackPanel>
+     </Expander>
+    </StackPanel></ScrollViewer></TabItem>
+   <TabItem x:Name="SettingsPage" Header="Settings" Tag="&#xE713;"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="24,6,20,16">
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="HDR automation"/>
+    <CheckBox x:Name="AutomationEnabled" Content="Enable automatic HDR management" Click="OptionsChanged"/>
+    <CheckBox x:Name="ConversionEnabled" Content="Enable custom game conversion" Click="OptionsChanged"/>
+    <TextBlock Text="Automatic game activation delay (seconds, 0–30)"/><TextBox x:Name="ActivationDelay" Text="0" LostFocus="OptionsChanged"/>
+    <WrapPanel><Button x:Name="TemporaryButton" Content="Keep HDR on for 10 minutes" Click="TemporaryHdr"/><Button Content="Resume automation" Click="Resume"/><Button Background="#64313C" Content="Emergency restore" Click="Emergency"/></WrapPanel>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Power &amp; Battery"/>
+     <CheckBox x:Name="BatteryOff" Content="Disable Windows HDR on battery" Click="ChangePower"/>
+     <CheckBox x:Name="AcRestore" Content="Restore HDR when plugged in" Click="ChangePower" ToolTip="Restore HDR only if AnyHDR turned it off on this display. Active games and videos follow their own rules."/>
+     <CheckBox x:Name="BatteryPause" Content="Pause HDR conversion on battery" Click="ChangePower" ToolTip="Pause game processing without changing Windows HDR."/>
+     <CheckBox x:Name="SaverOff" Content="Disable HDR during Energy Saver" Click="ChangePower"/>
+     <TextBlock x:Name="PowerSource" Foreground="#92E3EA" Margin="0,10,0,4" TextWrapping="Wrap"/>
+     <TextBlock Text="AnyHDR follows Windows power status. If Windows already disables HDR on battery, leave the first option off. Windows preferences stay unchanged." TextWrapping="Wrap" Foreground="#B7C7D6"/>
+     <Button HorizontalAlignment="Left" Content="Windows display settings ↗" Click="OpenWindowsHdr"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Updates"/>
+     <CheckBox x:Name="AutoUpdate" Content="Automatically update AnyHDR" Click="ChangeUpdates"/>
+     <TextBlock Foreground="#B7C7D6" TextWrapping="Wrap" Text="Check for stable GitHub releases daily. Download in the background and install when you exit AnyHDR."/>
+     <TextBlock x:Name="UpdateStatus" Foreground="#92E3EA" Margin="0,8,0,0" TextWrapping="Wrap"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Keyboard shortcuts"/>
+    <TextBlock Text="Hold modifiers or select them here, then type the main key. Windows reserves some shortcuts."/>
+    <WrapPanel><CheckBox x:Name="WinModifier" Content="Windows" Margin="0,8,16,8"/><CheckBox x:Name="CtrlModifier" Content="Ctrl" Margin="0,8,16,8"/><CheckBox x:Name="AltModifier" Content="Alt" Margin="0,8,16,8"/><CheckBox x:Name="ShiftModifier" Content="Shift"/></WrapPanel>
+    <DockPanel><Button DockPanel.Dock="Right" Width="125" Content="⟲ Restore key" Tag="Emergency" Click="ResetActionKey"/><TextBox DockPanel.Dock="Right" x:Name="EmergencyField" Width="175" IsReadOnly="True" PreviewKeyDown="RecordKey"/><TextBlock VerticalAlignment="Center" Text="Emergency restore"/></DockPanel>
+    <DockPanel><Button DockPanel.Dock="Right" Width="125" Content="⟲ HDR key" Tag="Toggle" Click="ResetActionKey"/><TextBox DockPanel.Dock="Right" x:Name="ToggleField" Width="175" IsReadOnly="True" PreviewKeyDown="RecordKey"/><TextBlock VerticalAlignment="Center" Text="Toggle game HDR"/></DockPanel>
+    <DockPanel><Button DockPanel.Dock="Right" Width="125" Content="⟲ Menu" Click="ResetMenuKey"/><TextBox DockPanel.Dock="Right" x:Name="MenuField" Width="175" IsReadOnly="True" PreviewKeyDown="RecordKey"/><TextBlock VerticalAlignment="Center" Text="Open game menu"/></DockPanel>
+    <DockPanel><Button DockPanel.Dock="Right" Width="125" Content="⟲ Preset key" Tag="Cycle" Click="ResetActionKey"/><TextBox DockPanel.Dock="Right" x:Name="CycleField" Width="175" IsReadOnly="True" PreviewKeyDown="RecordKey" ToolTip="Press a modifier and key to record a shortcut"/><TextBlock VerticalAlignment="Center" Text="Cycle image presets"/></DockPanel>
+    <TextBlock x:Name="ShortcutLabel" Foreground="#A6BBCB" Margin="0,8"/>
+    <Button HorizontalAlignment="Left" Content="Apply shortcuts" Click="ApplyKeys"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Startup and system tray"/>
+    <CheckBox x:Name="RunStartup" Content="Run AnyHDR on Windows startup" Click="StartupChanged"/>
+    <CheckBox x:Name="StartMinimized" Content="Start minimized" Click="OptionsChanged"/>
+    <CheckBox x:Name="TrayMinimize" Content="Hide in the system tray when minimized" Click="OptionsChanged"/>
+    <CheckBox x:Name="TrayClose" Content="Close button hides to tray (use tray Exit to quit)" Click="OptionsChanged"/>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Display calibration"/>
+    <WrapPanel><ComboBox x:Name="PatternChoice" SelectedIndex="0"><ComboBoxItem Content="Gray and near black"/><ComboBoxItem Content="Absolute nit patches"/><ComboBoxItem Content="RGB ramps"/><ComboBoxItem Content="Peak clipping steps"/></ComboBox><Button x:Name="PatternButton" Content="HDR test patterns" Click="StartPatterns"/></WrapPanel>
+    </StackPanel></Border>
+    <Border Style="{StaticResource Card}"><StackPanel>
+
+    <Expander Header="Advanced diagnostics and recovery" Foreground="White" Margin="0,10"><StackPanel>
+    <WrapPanel><Button Content="Import previous preferences" Click="ImportLegacy"/><Button Content="Export diagnostics" Click="ExportDiagnostics"/><Button Content="Run GPU numerical test" Click="GpuTestClicked"/><Button Content="Recover interrupted display changes" Click="RecoverDisplay"/></WrapPanel>
+    <TextBlock Text="About AnyHDR · Any game. A new dynamic range."/><TextBlock x:Name="Diagnostics" Text="No rendering session active." FontFamily="Consolas" FontSize="12" Margin="0,18"/>
+    </StackPanel></Expander>
+    </StackPanel></Border>
+   </StackPanel></ScrollViewer></TabItem>
+   <TabItem x:Name="SupportPage" Header="Support AnyHDR" Tag="&#xEB51;">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <Border Style="{StaticResource Card}" Margin="24,12,20,16" VerticalAlignment="Top" Padding="22">
+      <StackPanel>
+       <StackPanel Orientation="Horizontal">
+        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEB51;" Foreground="#FF839B" FontSize="22" VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <TextBlock Text="Support AnyHDR" FontSize="24" FontWeight="SemiBold"/>
+       </StackPanel>
+       <TextBlock Text="Help fund continued development and testing on more hardware." Foreground="#B7C7D6" Margin="0,12,0,8" TextWrapping="Wrap"/>
+       <ItemsControl x:Name="SupportLinks" Foreground="#ECF3F8">
+        <ItemsControl.ItemTemplate>
+         <DataTemplate>
+          <Border BorderThickness="0,1,0,0" BorderBrush="#30404B" Padding="0,18">
+           <DockPanel>
+            <Button DockPanel.Dock="Right" Content="{Binding Action}" IsEnabled="{Binding Available}" Tag="{Binding Url}" Click="OpenSupportLink" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title}"/>
+            <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontFamily="Segoe UI Emoji" FontSize="21" Width="38" VerticalAlignment="Center"/>
+            <StackPanel VerticalAlignment="Center">
+             <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"/>
+             <TextBlock Text="{Binding Description}" Foreground="#B7C7D6" TextWrapping="Wrap"/>
+            </StackPanel>
+           </DockPanel>
+          </Border>
+         </DataTemplate>
+        </ItemsControl.ItemTemplate>
+       </ItemsControl>
+      </StackPanel>
+     </Border>
+    </ScrollViewer>
+   </TabItem>
+ </TabControl>
+ </DockPanel>
+</Window>
