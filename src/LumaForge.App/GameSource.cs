@@ -13,7 +13,11 @@ public partial class MainWindow
 
     void RefreshGameSource(GameProfile? profile)
     {
-        SourceOverride.IsEnabled = profile != null;
+        var running = profile != null && Profiles.SelectedItem is Choice { App: not null };
+        SourceOverride.Visibility = ProfileMode.Visibility = running ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        SourceOverrideIdle.Visibility = ProfileModeIdle.Visibility = running ? System.Windows.Visibility.Collapsed : System.Windows.Visibility.Visible;
+        GameSourceStatus.Visibility = SourceOverride.Visibility;
+        SourceOverride.IsEnabled = running;
         SourceOverride.SelectedIndex = GameSourceIndex(profile?.Source ?? SourceStatus.Unknown);
         ShowGameSourceStatus(profile);
     }
@@ -25,7 +29,7 @@ public partial class MainWindow
     {
         if (GameSourceStatus == null) return;
 
-        const string guidance = "Use Native HDR for games already enhanced by Windows Auto HDR or RTX HDR.";
+        const string guidance = "Use HDR for games already enhanced by Windows Auto HDR or RTX HDR.";
         string evidence = profile == null ? "" : EditedGameSource(profile.Source) switch
         {
             SourceStatus.ProbableSdr => "Settings hint: likely SDR. ",

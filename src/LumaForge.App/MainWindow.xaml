@@ -191,17 +191,19 @@
      </Grid.ColumnDefinitions>
      <StackPanel>
       <TextBlock Text="Game source"/>
-      <ComboBox x:Name="SourceOverride" IsEnabled="False" AutomationProperties.Name="Game source" SelectionChanged="GameSourceChanged">
+      <ComboBox x:Name="SourceOverrideIdle" IsEnabled="False" SelectedIndex="0"><ComboBoxItem Content="Not detected"/></ComboBox>
+      <ComboBox Visibility="Collapsed" x:Name="SourceOverride" IsEnabled="False" AutomationProperties.Name="Game source" SelectionChanged="GameSourceChanged">
        
-       <ComboBoxItem Content="SDR game"/>
-       <ComboBoxItem Content="Native HDR"/>
+       <ComboBoxItem Content="SDR"/>
+       <ComboBoxItem Content="HDR"/>
       </ComboBox>
      </StackPanel>
      <TextBlock Grid.Column="1" Text="→" FontSize="20" Foreground="#92E3EA"
                 VerticalAlignment="Bottom" Margin="12,0,12,8"/>
      <StackPanel Grid.Column="2">
       <TextBlock Text="Processing mode"/>
-      <ComboBox x:Name="ProfileMode" IsEnabled="False" AutomationProperties.Name="Processing mode" SelectionChanged="ProcessingModeChanged"/>
+      <ComboBox x:Name="ProfileModeIdle" IsEnabled="False" SelectedIndex="0"><ComboBoxItem Content="Not detected"/></ComboBox>
+      <ComboBox Visibility="Collapsed" x:Name="ProfileMode" IsEnabled="False" AutomationProperties.Name="Processing mode" SelectionChanged="ProcessingModeChanged"/>
      </StackPanel>
     </Grid>
     <TextBlock x:Name="GameSourceStatus" TextWrapping="Wrap" Foreground="#B7C9CE" Margin="0,2,0,6"/>
