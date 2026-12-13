@@ -9,6 +9,19 @@ Created by Tanmay Mathur · Windows x64 · GPL-3.0-only
 
 AnyHDR manages Windows HDR and processes a selected game window in real time. It uses Windows Graphics Capture, Direct3D 11 and a linear-light shader. The game keeps its own window and input. No injection into games is required.
 
+## Set HDR once for each game
+
+Save a preset for each title and choose whether to turn on Windows HDR at launch. You can start conversion automatically for SDR games and leave native HDR games untouched.
+
+![AnyHDR game library with per-game conversion switches, source selection and launch settings](docs/profiles.png)
+
+| Adaptive desktop gamma | Smart video playback |
+| --- | --- |
+| [![Desktop, video and app gamma curves](docs/desktop.png)](docs/desktop.png) | [![Smart mode with the Brave companion connected and a 10-second return to SDR](docs/video.png)](docs/video.png) |
+| Set separate curves for the desktop, video and apps. AnyHDR switches the whole display to the relevant curve. | Detect native HDR and request Windows HDR for eligible RTX Video HDR playback on AC power. Choose how long to wait before returning to SDR. |
+
+**[Download AnyHDR for Windows x64](https://github.com/Tanmaym0607/AnyHDR/releases/download/v1.0.0/AnyHDR-win-Setup.exe)** · [Release notes and checksums](https://github.com/Tanmaym0607/AnyHDR/releases/tag/v1.0.0)
+
 ## What you can do
 
 - **Tune individual games.** Start with Accurate / Natural, try Faithful, Balanced, Cinematic, Vivid, Punchy HDR or Vibrant, or save your own presets. Adjust paper white, peak brightness, shadow detail, gamma and highlight roll-off.
