@@ -1,3 +1,7 @@
+# AnyHDR 1.0.1
+
+Desktop gamma now restores saved calibration after an interrupted session. If Windows HDR has changed, open Desktop and choose whether to keep the current state or restore the previous one. Gamma correction requires Windows HDR to be on. The update also includes clearer game source labels and the official GitHub link.
+
 # AnyHDR 1.0
 
 Version 1.0.0 · First public Windows x64 release by Tanmay Mathur.

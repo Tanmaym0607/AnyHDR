@@ -5,7 +5,7 @@
 **Any game. A new dynamic range.**  
 Created by Tanmay Mathur · Windows x64 · GPL-3.0-only
 
-[Download AnyHDR 1.0](https://github.com/Tanmaym0607/AnyHDR/releases/tag/v1.0.0) · [Browser setup](BROWSER_SETUP.md) · [Release notes](CHANGELOG.md)
+[Download AnyHDR](https://github.com/Tanmaym0607/AnyHDR/releases/latest) · [Browser setup](BROWSER_SETUP.md) · [Release notes](CHANGELOG.md)
 
 Convert indie and AAA games from SDR to HDR, or improve the look of existing HDR with AnyHDR.
 
@@ -22,7 +22,7 @@ Save a preset for each title and choose whether to turn on Windows HDR at launch
 | [![Desktop, video and app gamma curves](docs/desktop.png)](docs/desktop.png) | [![Smart mode with the Brave companion connected and a 10-second return to SDR](docs/video.png)](docs/video.png) |
 | Set separate curves for the desktop, video and apps. AnyHDR switches the whole display to the relevant curve. | Detect native HDR and request Windows HDR for eligible RTX Video HDR playback on AC power. Choose how long to wait before returning to SDR. |
 
-**[Download AnyHDR for Windows x64](https://github.com/Tanmaym0607/AnyHDR/releases/download/v1.0.0/AnyHDR-win-Setup.exe)** · [Release notes and checksums](https://github.com/Tanmaym0607/AnyHDR/releases/tag/v1.0.0)
+**[Download AnyHDR for Windows x64](https://github.com/Tanmaym0607/AnyHDR/releases/latest/download/AnyHDR-win-Setup.exe)** · [Release notes and checksums](https://github.com/Tanmaym0607/AnyHDR/releases/latest)
 
 ## What you can do
 

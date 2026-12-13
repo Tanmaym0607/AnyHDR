@@ -253,7 +253,14 @@
     <UniformGrid x:Name="ContextCurves" Columns="3" Visibility="Collapsed"/>
     <TextBlock x:Name="CurveLabel" Foreground="#99AEB4" Margin="0,0,0,5"/>
     <Canvas x:Name="DesktopCurve" Height="94" Background="#101B21" SizeChanged="DesktopSizeChanged" ClipToBounds="True"/>
-    <TextBlock x:Name="DesktopState" Margin="0,8,0,3" Foreground="#92E3EA"/>
+    <StackPanel x:Name="RecoveryOptions" Visibility="Collapsed">
+     <TextBlock Text="A previous session ended unexpectedly. Restore calibration and choose which Windows HDR state to use." TextWrapping="Wrap"/>
+     <WrapPanel>
+      <Button x:Name="KeepCurrentHdr" Content="Keep current HDR state and resume" Click="RecoverDisplay"/>
+      <Button Content="Restore previous HDR state" Click="RecoverDisplay"/>
+     </WrapPanel>
+    </StackPanel>
+    <TextBlock TextWrapping="Wrap" x:Name="DesktopState" Margin="0,8,0,3" Foreground="#92E3EA"/>
     <TextBlock x:Name="ColorProtection" Foreground="#B7C9CE"/>
     </StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel>

@@ -80,7 +80,15 @@ public partial class MainWindow:Window
             return;
         }
         bridge=new BrowserBridge(signal=>Dispatcher.InvokeAsync(()=>OnBrowserSignal(signal)).Task.Unwrap());
-        if(CrashRecovery.Pending)Status.Text="An interrupted display change was found. Use Recover interrupted display changes in Settings before enabling automation.";
+        if(CrashRecovery.Interrupted){
+            // Restore the saved calibration automatically. A display mode change requires a choice.
+            try{CrashRecovery.Recover(deferHdrSwitch:true);}
+            catch(Exception ex){Report(ex);}
+            if(CrashRecovery.Interrupted){
+                RecoveryOptions.Visibility=Visibility.Visible;
+                Status.Text="Open Desktop to resume after interrupted display changes.";
+            }
+        }
         try{StartupRegistration.RefreshLocationIfRequested(Preferences.StartupRequested);RunStartup.IsChecked=StartupRegistration.Enabled;}catch(Exception ex){Report(ex);}
         tray.Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Application;tray.Text="AnyHDR";tray.ContextMenuStrip=new();tray.ContextMenuStrip.Items.Add("Open AnyHDR",null,(_,_)=>RestoreWindow());
         trayState=new Forms.ToolStripMenuItem("No active game"){Enabled=false};tray.ContextMenuStrip.Items.Add(trayState);
@@ -344,7 +352,7 @@ public partial class MainWindow:Window
             UpdateLaunchRequest(apps,active);
             if(!hdrOwned)requests.ClearHolds();
             bool wanted=requests.WantsHdr(DateTimeOffset.UtcNow,Preferences.GameReturnSeconds,Preferences.DeactivationSeconds);
-            if(requests.Owners.Length>0&&!active&&CanRequestDisplay)EnsureHdr();else if(!wanted&&DateTime.UtcNow>=powerStableAt)RestoreOwnedHdr();
+            if(requests.Owners.Length>0&&!active&&CanRequestDisplay&&!CrashRecovery.Interrupted)EnsureHdr();else if(!wanted&&DateTime.UtcNow>=powerStableAt)RestoreOwnedHdr();
             active=HdrDisplay.Active(display);
             if(active)pendingHdrUntil=default;
             if(engine!=null&&!active)Stop();
@@ -483,7 +491,20 @@ public partial class MainWindow:Window
         }catch(OperationCanceledException){return new(false,"Unknown","HDR request was canceled.");}
         catch(Exception ex){Report(ex);return new(false,"Unknown",ex.Message);}
     }
-    void RecoverDisplay(object sender,RoutedEventArgs e){try{Stop();desktop.Restore();CrashRecovery.Recover();Status.Text="Interrupted display changes restored. Refresh the display list.";}catch(Exception ex){Report(ex);}}
+    void RecoverDisplay(object sender,RoutedEventArgs e){
+        if(!CrashRecovery.Interrupted){Status.Text="No interrupted display changes.";return;}
+        try{
+            CrashRecovery.Recover(keepCurrentHdr:ReferenceEquals(sender,KeepCurrentHdr));
+            RecoveryOptions.Visibility=Visibility.Collapsed;
+            desktop.Invalidate();
+            gammaHdrState=lastHdrObserved=null;
+            topologyDirty=true;
+            SyncDesktop();
+            ApplyDesktop();
+            Status.Text="Display recovered. Desktop correction follows the selected curve when Windows HDR is on.";
+            _=Tick();
+        }catch(Exception ex){Report(ex);}
+    }
     List<RunningApp> libraryApps=[];
     List<Choice> libraryRows=[];
     GameProfile? SelectedProfile=>(Profiles.SelectedItem as Choice)?.Profile;
