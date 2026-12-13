@@ -38,7 +38,9 @@ Save a preset for each title and choose whether to turn on Windows HDR at launch
 3. Launch the game windowed or borderless. Select it in **Game conversion** and switch to HDR. Use **Home** for the menu, **Ctrl+Alt+H** to toggle conversion, **Ctrl+Alt+K** to cycle presets and **Ctrl+Alt+F11** for emergency restoration. Shortcuts are configurable.
 4. For browser playback, open **Video**, select the browser and follow the [companion instructions and screenshots](BROWSER_SETUP.md). Unpacked Chromium installation is manual. Firefox temporary installation expires on restart.
 
-> **Compatibility notice:** AnyHDR is currently supported and tested on NVIDIA GPUs only. AMD and Intel GPUs are not currently supported.\r\n\r\n## Compatibility and privacy
+> **Compatibility notice:** AnyHDR is currently supported and tested on NVIDIA GPUs only. AMD and Intel GPUs are not currently supported.
+
+## Compatibility and privacy
 
 Use Windows 11 x64, an HDR-capable display and drivers supporting Windows Graphics Capture and D3D11. Exclusive fullscreen, protected windows, overlays, hybrid adapters and VRR can limit capture. Cross-vendor performance and physical display accuracy vary. The supplied browser companion has limited live validation across browsers and streaming sites.
 
