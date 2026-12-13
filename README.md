@@ -7,6 +7,8 @@ Created by Tanmay Mathur · Windows x64 · GPL-3.0-only
 
 [Download AnyHDR 1.0](https://github.com/Tanmaym0607/AnyHDR/releases/tag/v1.0.0) · [Browser setup](BROWSER_SETUP.md) · [Release notes](CHANGELOG.md)
 
+Convert indie and AAA games from SDR to HDR, or improve the look of existing HDR with AnyHDR.
+
 AnyHDR manages Windows HDR and processes a selected game window in real time. It uses Windows Graphics Capture, Direct3D 11 and a linear-light shader. The game keeps its own window and input. No injection into games is required.
 
 ## Set HDR once for each game
