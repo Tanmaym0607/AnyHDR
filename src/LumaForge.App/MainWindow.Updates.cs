@@ -67,15 +67,16 @@ public partial class MainWindow
         {
             while (!token.IsCancellationRequested)
             {
+                bool retry=false;
                 await updateLock.WaitAsync(token);
                 try
                 {
                     UpdateStatus.Text = "Checking for updates…";
-                    if (manager.UpdatePendingRestart == null)
+                    // Always check for a newer release, even when an older update is staged.
                     {
                         var release = await manager.CheckForUpdatesAsync();
                         token.ThrowIfCancellationRequested();
-                        if (release != null)
+                        if (release != null && manager.UpdatePendingRestart?.Version != release.TargetFullRelease.Version)
                         {
                             UpdateStatus.Text = "Downloading update…";
                             await manager.DownloadUpdatesAsync(release, cancelToken:token);
@@ -91,10 +92,11 @@ public partial class MainWindow
                 }
                 catch (Exception) when (!token.IsCancellationRequested)
                 {
-                    UpdateStatus.Text = "Update check or download failed. Retrying tomorrow.";
+                    UpdateStatus.Text = "Update check or download failed. Retrying in 30 minutes.";
+                    retry=true;
                 }
                 finally { updateLock.Release(); }
-                await Task.Delay(TimeSpan.FromDays(1),token);
+                await Task.Delay(retry?TimeSpan.FromMinutes(30):TimeSpan.FromDays(1),token);
             }
         }
         catch (Exception) when (token.IsCancellationRequested) { }

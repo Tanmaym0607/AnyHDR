@@ -400,6 +400,12 @@ public partial class MainWindow:Window
     void OptionsChanged(object sender,RoutedEventArgs e){
         if(initializing)return;
         try{
+            if(sender==StartMinimized||sender==TrayMinimize||sender==TrayClose){
+                Preferences.StartMinimized=StartMinimized.IsChecked==true;
+                Preferences.MinimizeToTray=TrayMinimize.IsChecked==true;
+                Preferences.CloseToTray=TrayClose.IsChecked==true;
+                Save();return;
+            }
             if(!int.TryParse(ActivationDelay.Text,out int activation)||activation<0||activation>30)throw new ArgumentException("Activation delay must be 0–30 seconds");
             bool wasAutomatic=Preferences.AutomaticManagement,wasConversion=Preferences.CustomConversionEnabled;
             Preferences.YouTubeCompanion=Companion.IsChecked==true;

@@ -1,3 +1,7 @@
+# AnyHDR 1.0.2
+
+Windows sign-in now follows Start minimized. AnyHDR repairs missing startup entries when enabled and retries failed update checks after 30 minutes. Includes desktop gamma recovery. Exit AnyHDR from the tray before manually reinstalling.
+
 # AnyHDR 1.0.1
 
 Desktop gamma now restores saved calibration after an interrupted session. If Windows HDR has changed, open Desktop and choose whether to keep the current state or restore the previous one. Gamma correction requires Windows HDR to be on. The update also includes clearer game source labels and the official GitHub link.

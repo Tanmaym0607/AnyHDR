@@ -88,7 +88,15 @@ public static class Program
             }
             if(args.Contains("--smoke")){window.Measure(new System.Windows.Size(1080,820));window.Close();return 0;}
             app.DispatcherUnhandledException+=(_,e)=>{Log.Error(e.Exception.ToString());window.FailSafe();e.Handled=true;};
-            if(args.Contains("--tray")||window.Preferences.StartMinimized)window.WindowState=System.Windows.WindowState.Minimized;
+            if(args.Contains("--tray")||window.Preferences.StartMinimized){
+                window.ShowActivated=false;
+                window.WindowState=System.Windows.WindowState.Minimized;
+                // The Windows launcher may override the initial show state.
+                window.Loaded+=(_,_)=>{
+                    window.WindowState=System.Windows.WindowState.Minimized;
+                    if(window.Preferences.MinimizeToTray)window.Hide();
+                };
+            }
             return app.Run(window);
         }catch(Exception ex){Log.Error(ex.ToString());if(args.Length>1&&args[0].StartsWith("--"))File.WriteAllText(args[1],ex.ToString());Console.Error.WriteLine(ex);return 1;}
     }
