@@ -1,3 +1,10 @@
+# AnyHDR 1.0.3
+
+- Pause desktop gamma, game conversion and automatic HDR requests during detected camera use. Windows Camera and webcam activity reported by Windows are supported on a best-effort basis.
+- With Run AnyHDR on Windows startup enabled, choose whether to turn on Windows HDR at sign-in. Off starts the selected display in SDR. Opening AnyHDR manually leaves the display alone.
+- Cycle through saved presets without getting stuck in the Custom editor. Queue shortcut presses during game HDR activation.
+- Honor the native HDR video battery preference independently of RTX Video HDR, which remains AC only.
+
 # AnyHDR 1.0.2
 
 Windows sign-in now follows Start minimized. AnyHDR repairs missing startup entries when enabled and retries failed update checks after 30 minutes. Includes desktop gamma recovery. Exit AnyHDR from the tray before manually reinstalling.

@@ -205,6 +205,8 @@ public partial class MainWindow {
             else videoCandidates.TryAdd(key,now);
             requests.Set(key,videoCandidates.TryGetValue(key,out var since)&&now-since>=TimeSpan.FromSeconds(Preferences.VideoActivationSeconds),now);
         }
+        if(Preferences.NativeBattery&&power.OnAc==false&&!power.Saver&&requests.Owners.Contains("native-video"))
+            batteryDisplayBlocked=false;
         bool risk=probe!=null||owners.Contains("native-video")||localOpen&&localPlaying||mediaUnavailable&&Preferences.ProtectUnknownVideo||
             lastPlaying.Count>0&&(Preferences.ProtectUnknownVideo||Preferences.RtxConfigured)||
             owners.Contains("local-rtx")||owners.Contains("rtx-eligible")||signals.Any(v=>v.Playing&&

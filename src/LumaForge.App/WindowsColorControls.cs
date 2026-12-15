@@ -115,6 +115,7 @@ public partial class MainWindow {
 
     string? ColorBlock(){
         if(paused)return "Emergency pause";
+        if(cameraActive)return "Camera open";
         if(CrashRecovery.Interrupted)return "Pending display recovery";
         if(display==null)return "No display selected";
 

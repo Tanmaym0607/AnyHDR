@@ -60,6 +60,7 @@ public partial class MainWindow:Window
         AddGradeControls();
         Compare.ItemsSource=Enum.GetValues<Comparison>();ProfileMode.ItemsSource=Enum.GetValues<ConversionMode>().Where(m=>m!=ConversionMode.Automatic);ProfileMode.SelectedItem=ConversionMode.ForceSdrToHdr;
         Companion.IsChecked=Preferences.YouTubeCompanion;
+        StartupHdr.IsChecked=Preferences.HdrOnStartup;
         StartMinimized.IsChecked=Preferences.StartMinimized;TrayMinimize.IsChecked=Preferences.MinimizeToTray;
         AutomationEnabled.IsChecked=Preferences.AutomaticManagement;ConversionEnabled.IsChecked=Preferences.CustomConversionEnabled;TrayClose.IsChecked=Preferences.CloseToTray;ActivationDelay.Text=Preferences.ActivationSeconds.ToString();
         LoadBrowsers(!smoke && !colorLab);LoadPower();SetTone(Preferences.Tone);RefreshProfileList();initializing=false;SyncDesktop();
@@ -97,7 +98,7 @@ public partial class MainWindow:Window
         var desktopMenu=new Forms.ToolStripMenuItem("Desktop gamma");foreach(double g in ToneMapping.Presets){double curve=g;desktopMenu.DropDownItems.Add(g==0?"Default":$"Gamma {g:0.0}",null,(_,_)=>{try{if(display==null)return;SelectDesktop(curve);}catch(Exception ex){Report(ex);}});}tray.ContextMenuStrip.Items.Add(desktopMenu);
         tray.ContextMenuStrip.Items.Add("Stop conversion / pause activation",null,(_,_)=>FailSafe());tray.ContextMenuStrip.Items.Add("Resume automation",null,(_,_)=>Resume(this,new()));tray.ContextMenuStrip.Items.Add("Exit",null,(_,_)=>{forceExit=true;Close();});tray.DoubleClick+=(_,_)=>RestoreWindow();tray.Visible=true;
         StateChanged+=(_,_)=>{if(IsLoaded&&WindowState==WindowState.Minimized&&Preferences.MinimizeToTray)Hide();};
-        Loaded+=(_,_)=>{try{var hwnd=new WindowInteropHelper(this).Handle;HwndSource.FromHwnd(hwnd).AddHook(WindowMessage);ApplyKeys(this,new());rtxAvailable=GpuPipeline.HasRtxAdapter();RefreshDisplays(this,new());RefreshApps(this,new());_ = Discover();fast.Tick+=FastTick;slow.Tick+=async(_,_)=>{await Tick();if(IsVisible&&Pages.SelectedItem==RecordingPage)RefreshRecording();};fast.Start();slow.Start();if(WindowState==WindowState.Minimized&&Preferences.MinimizeToTray)Hide();}catch(Exception ex){Report(ex);}};
+        Loaded+=(_,_)=>{try{var hwnd=new WindowInteropHelper(this).Handle;HwndSource.FromHwnd(hwnd).AddHook(WindowMessage);ApplyKeys(this,new());rtxAvailable=GpuPipeline.HasRtxAdapter();cameraActive=CameraInUse();RefreshDisplays(this,new());ApplyStartupHdr();RefreshApps(this,new());_ = Discover();fast.Tick+=FastTick;slow.Tick+=async(_,_)=>{await Tick();if(IsVisible&&Pages.SelectedItem==RecordingPage)RefreshRecording();};fast.Start();slow.Start();if(WindowState==WindowState.Minimized&&Preferences.MinimizeToTray)Hide();}catch(Exception ex){Report(ex);}};
         Closing+=(_,e)=>{if(closing)return;if(Preferences.CloseToTray&&!forceExit){e.Cancel=true;Hide();return;}try{generation++;requests.Clear();Stop();try{desktop.Restore();}finally{RestoreOwnedHdr();}Save();}catch(Exception ex){Report(ex);e.Cancel=true;forceExit=false;return;}closing=true;bridge?.Dispose();fast.Stop();slow.Stop();foreach(int id in registered.Keys)UnregisterHotKey(new WindowInteropHelper(this).Handle,id);tray.Dispose();};
     }
     void AddGammaButton(Panel panel,double value,bool isDesktop){var b=new Button{Tag=value,Content=value==-1?"Bypass":value==0?(isDesktop?"Windows default":"sRGB"):value.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)};b.Click+=(_,_)=>{try{if(isDesktop){SelectDesktop(value);}else{gamma=value;initializing=true;GammaSlider.Value=value<=0?2.3:value;initializing=false;ApplyTone();}}catch(Exception ex){Report(ex);}};panel.Children.Add(b);}
@@ -180,7 +181,7 @@ public partial class MainWindow:Window
         ConversionCaption.Text=$"{app.ProcessName} · source {ProfilePolicy.Classify(profile)} · no conversion";
         if(profile!=null)SetTone(profile.Mode==ConversionMode.GammaOnly?profile.Tone with{Comparison=Comparison.GammaOnly}:profile.Tone);else SetTone(Preferences.Tone);
     }
-    void EnsureHdr(){if(PowerBlocked)throw new OperationCanceledException("HDR paused by power settings");if(paused||closing)throw new OperationCanceledException("Use Resume automation first");if(display==null||string.IsNullOrWhiteSpace(DisplayKey))throw new InvalidOperationException("Select a display with a stable identity");if(CrashRecovery.Interrupted)throw new InvalidOperationException("Recover interrupted display changes first");if(!HdrDisplay.Active(display)&&DateTime.UtcNow>=pendingHdrUntil){pendingHdrUntil=DateTime.UtcNow.AddSeconds(4);if(!smokeMode)CrashRecovery.SaveHdr(display.MonitorDevicePath);try{HdrDisplay.Set(display,true);hdrOwned=true;}catch{pendingHdrUntil=default;if(!smokeMode&&!hdrOwned)CrashRecovery.ClearHdr();throw;}desktop.Invalidate();}manualSuppressed=false;}
+    void EnsureHdr(){if(cameraActive)throw new OperationCanceledException("HDR paused while camera is open");if(PowerBlocked)throw new OperationCanceledException("HDR paused by power settings");if(paused||closing)throw new OperationCanceledException("Use Resume automation first");if(display==null||string.IsNullOrWhiteSpace(DisplayKey))throw new InvalidOperationException("Select a display with a stable identity");if(CrashRecovery.Interrupted)throw new InvalidOperationException("Recover interrupted display changes first");if(!HdrDisplay.Active(display)&&DateTime.UtcNow>=pendingHdrUntil){pendingHdrUntil=DateTime.UtcNow.AddSeconds(4);if(!smokeMode)CrashRecovery.SaveHdr(display.MonitorDevicePath);try{HdrDisplay.Set(display,true);hdrOwned=true;}catch{pendingHdrUntil=default;if(!smokeMode&&!hdrOwned)CrashRecovery.ClearHdr();throw;}desktop.Invalidate();}manualSuppressed=false;}
     async Task WaitForHdr(){int epoch=generation;EnsureHdr();for(int i=0;i<30;i++){if(closing||paused||generation!=epoch)throw new OperationCanceledException();if(display!=null&&HdrDisplay.Active(display)){await Task.Delay(400);if(closing||paused||epoch!=generation)throw new OperationCanceledException();if(display!=null&&HdrDisplay.Active(display)){pendingHdrUntil=default;lastHdrObserved=true;return;}}await Task.Delay(100);}throw new IOException("HDR transition did not complete");}
     async void StartConversion(object sender,RoutedEventArgs e){
         try{
@@ -202,6 +203,7 @@ public partial class MainWindow:Window
     async Task Start(RunningApp app,GameProfile? profile,bool useCurrentTone=false,bool followDisplay=false){
         if(busy){Status.Text="Display check in progress. Try again shortly.";return;}busy=true;
         try{
+            if(cameraActive){Status.Text="Conversion paused while camera is open.";return;}
             if(PowerPolicy.Pauses(Preferences,ReadVideoPower())){Status.Text="Game conversion paused by power settings.";return;}
             Stop();if(profile?.ConversionAllowed==false)throw new InvalidOperationException("HDR conversion is disabled for this profile.");if(display==null)throw new InvalidOperationException("Select an HDR display");
             if(!Preferences.CustomConversionEnabled)throw new InvalidOperationException("Custom game conversion is disabled in Settings");
@@ -213,6 +215,7 @@ public partial class MainWindow:Window
                 Status.Text=$"{profile?.Name} · {ProfilePolicy.Classify(profile)} · original game preserved. HDR correction requires a confirmed HDR source and enabled correction.";
                 State.Text="Bypassed · no capture";return;
             }
+            startingWindow=app.Handle;
             int revision=sessionRevision;ConversionToggle.IsEnabled=false;PatternButton.IsEnabled=false;ConversionCaption.Text=path==ProcessingPath.CorrectHdr?"Starting HDR correction…":"Starting SDR → HDR…";
             desktop.Restore();
             if(followDisplay){
@@ -224,6 +227,7 @@ public partial class MainWindow:Window
             if(ProfilePolicy.Resolve(profile,useCurrentTone)!=path||!PresentationWindow.IsWindow(app.Handle)){
                 Stop();Status.Text="Game or source settings changed during HDR activation. Recheck the selected game.";return;
             }
+            if(!smokeMode&&CameraInUse()){cameraActive=true;Stop();RestoreOwnedHdr();return;}
             PrepareToneForStart(profile,useCurrentTone);
             if(profile?.Mode==ConversionMode.GammaOnly)SetTone(CurrentTone() with{Comparison=Comparison.GammaOnly});
             else if(useCurrentTone&&CurrentTone().Comparison!=Comparison.FullHdr)SetTone(CurrentTone() with{Comparison=Comparison.FullHdr});
@@ -243,7 +247,7 @@ public partial class MainWindow:Window
             ConversionToggle.ToolTip="Stop processing and restore the original game";
             ConversionCaption.Text=native?"HDR correction · SDR conversion bypassed":"SDR → HDR session ready. Return to the game for converted output.";
             Status.Text=$"Capturing {app.ProcessName}. Return to the game to show the HDR surface.";
-        }catch(Exception ex){Stop();RestoreOwnedHdr();Report(ex);}finally{busy=false;ConversionToggle.IsEnabled=true;PatternButton.IsEnabled=true;}
+        }catch(Exception ex){Stop();RestoreOwnedHdr();Report(ex);}finally{busy=false;ConversionToggle.IsEnabled=true;PatternButton.IsEnabled=true;FinishPresetCycle();}
     }
     async void StartPatterns(object sender,RoutedEventArgs e){if(busy)return;busy=true;try{Stop();int revision=sessionRevision;ConversionToggle.IsEnabled=false;PatternButton.IsEnabled=false;desktop.Restore();requests.Set("conversion",true,DateTimeOffset.UtcNow);await WaitForHdr();if(revision!=sessionRevision||closing)return;output=new PresentationWindow{Width=900,Height=600};if(display!=null)output.Location=new(display.MonitorBounds.Left+60,display.MonitorBounds.Top+60);output.ConfigureRecording(Preferences.ExternalCapture,Preferences.DesktopCaptureOnly);engine=new GpuPipeline(output.Handle,900,600,display==null?0:((long)display.AdapterLuid.HighPart<<32)|display.AdapterLuid.LowPart);renderSourceWhite=SourceWhite();SendTone(CurrentTone());patternMode=true;output.Show();ConversionToggle.Content="Stop HDR test patterns";ConversionCaption.Text="HDR test pattern session";Status.Text="HDR patterns · fixed patches in nits: 0, 1, 10, 80, 100, 200, 400, 600, 800, 1000, 1400, 2000. Use the registered emergency shortcut to close it.";}catch(Exception ex){Stop();RestoreOwnedHdr();Report(ex);}finally{busy=false;ConversionToggle.IsEnabled=true;PatternButton.IsEnabled=true;}}
     void StopClicked(object sender,RoutedEventArgs e){BlockSession();Stop();Status.Text="Original game presentation restored. Automatic processing paused for this game session.";}
@@ -300,7 +304,7 @@ public partial class MainWindow:Window
     bool refreshRtx;
     bool batteryDisplayBlocked;
     DateTime powerStableAt;
-    bool CanRequestDisplay=>!PowerBlocked&&!manualSuppressed&&!batteryDisplayBlocked&&DateTime.UtcNow>=powerStableAt;
+    bool CanRequestDisplay=>!cameraActive&&!PowerBlocked&&!manualSuppressed&&!batteryDisplayBlocked&&DateTime.UtcNow>=powerStableAt;
     async Task Tick(List<RunningApp>? testApps=null){
         if(busy||closing)return;ShowPower(ReadVideoPower());if(display==null)return;if(paused){if(hdrOwned)try{RestoreOwnedHdr();}catch(Exception ex){Report(ex);}return;}int epoch=generation;busy=true;RunningApp? startApp=null;GameProfile? startProfile=null;
         try{
@@ -313,6 +317,17 @@ public partial class MainWindow:Window
                 }
                 if(next.AdapterLuid.LowPart!=display.AdapterLuid.LowPart||next.AdapterLuid.HighPart!=display.AdapterLuid.HighPart||next.HMonitor!=display.HMonitor)Stop();
                 display=next;sdrReferences.Remove(DisplayKey);refreshRtx=true;topologyDirty=false;RefreshPanel();if(PanelTarget.Method!=ColorMethod.Fixed)SyncDesktop();if(engine!=null)SendTone(CurrentTone());
+            }
+            if(!smokeMode){
+                bool wasCameraActive=cameraActive;
+                cameraActive=CameraInUse();
+                if(wasCameraActive&&!cameraActive)Status.Text="Camera closed · normal HDR policy resumed";
+                if(cameraActive){
+                    if(engine!=null)Stop();
+                    desktop.Restore();
+                    RestoreOwnedHdr();
+                    Status.Text="Camera open · gamma and HDR processing paused";
+                }
             }
             var apps=testApps??await Task.Run(EnumerateApps);if(closing||paused||generation!=epoch)return;RefreshRunning(apps);FollowMenuTarget();
             var power=ReadVideoPower();
@@ -358,7 +373,7 @@ public partial class MainWindow:Window
             if(engine!=null&&!active)Stop();
             if(foreground!=null&&profile!=null&&!OnDisplay(foreground))
                 Status.Text="This game is on another monitor. Select its display in Game conversion.";
-            NotifyPassthrough(apps,foreground,profile,active);
+            if(!cameraActive)NotifyPassthrough(apps,foreground,profile,active);
             startApp=PowerPolicy.Pauses(Preferences,power)?null:ChooseConversion(apps,foreground,active);
             if(startApp!=null)startProfile=ProfileFor(startApp);
             else if(active&&engine==null&&profile is {AutoActivate:true,Mode:ConversionMode.Automatic,Source:SourceStatus.Unknown or SourceStatus.ProbableSdr})
@@ -385,8 +400,8 @@ public partial class MainWindow:Window
         gammaHdrState=active;gammaRetries=active?2:0;desktop.Invalidate();topologyDirty=true;
         gammaStableAt=DateTime.UtcNow.AddMilliseconds(650);
     }
-    void RestoreOwnedHdr(){if(hdrOwned&&display!=null&&(closing||requests.Owners.Length==0)){if(!HdrDisplay.Active(display)&&DateTime.UtcNow<pendingHdrUntil)return;if(HdrDisplay.Active(display))HdrDisplay.Set(display,false);if(HdrDisplay.Active(display))throw new IOException("HDR restoration pending");pendingHdrUntil=default;lastHdrObserved=false;desktop.Invalidate();hdrOwned=false;if(!smokeMode)CrashRecovery.ClearHdr();}}
-    void HdrOn(object sender,RoutedEventArgs e){try{if(display==null||paused||CrashRecovery.Interrupted)return;HdrDisplay.Set(display,true);if(!HdrDisplay.Active(display))throw new IOException("Waiting for HDR activation");lastHdrObserved=true;videoHeld=false;ObserveGammaDisplay(true);hdrOwned=false;if(!smokeMode)CrashRecovery.ClearHdr();batteryDisplayBlocked=false;manualSuppressed=false;ApplyDesktop();RefreshDisplayInfo();}catch(Exception ex){Report(ex);}}
+    void RestoreOwnedHdr(){if(hdrOwned&&display!=null&&(closing||cameraActive||requests.Owners.Length==0)){if(!HdrDisplay.Active(display)&&DateTime.UtcNow<pendingHdrUntil)return;if(HdrDisplay.Active(display))HdrDisplay.Set(display,false);if(HdrDisplay.Active(display))throw new IOException("HDR restoration pending");pendingHdrUntil=default;lastHdrObserved=false;desktop.Invalidate();hdrOwned=false;if(!smokeMode)CrashRecovery.ClearHdr();}}
+    void HdrOn(object sender,RoutedEventArgs e){try{if(cameraActive){Status.Text="HDR paused while camera is open.";return;}if(display==null||paused||CrashRecovery.Interrupted)return;HdrDisplay.Set(display,true);if(!HdrDisplay.Active(display))throw new IOException("Waiting for HDR activation");lastHdrObserved=true;videoHeld=false;ObserveGammaDisplay(true);hdrOwned=false;if(!smokeMode)CrashRecovery.ClearHdr();batteryDisplayBlocked=false;manualSuppressed=false;ApplyDesktop();RefreshDisplayInfo();}catch(Exception ex){Report(ex);}}
     void HdrOff(object sender,RoutedEventArgs e){try{if(CrashRecovery.Interrupted)return;generation++;Stop();desktop.Restore();if(display!=null){HdrDisplay.Set(display,false);if(HdrDisplay.Active(display))throw new IOException("Waiting for Windows HDR to turn off");}pendingHdrUntil=default;lastHdrObserved=false;ObserveGammaDisplay(false);hdrOwned=false;if(!smokeMode)CrashRecovery.ClearHdr();SuppressCurrentGames(libraryApps);RefreshDisplayInfo();ApplyDesktop();}catch(Exception ex){Report(ex);}}
     void RestoreState(object sender,RoutedEventArgs e){
         try{

@@ -77,7 +77,7 @@ public partial class MainWindow
     }
     RunningApp? ChooseConversion(List<RunningApp> apps,RunningApp? foreground,bool active){
         stoppedSessions.RemoveWhere(session=>!apps.Any(a=>a.Session==session));
-        if(!active||manualSuppressed||paused||patternMode||CrashRecovery.Interrupted||
+        if(cameraActive||!active||manualSuppressed||paused||patternMode||CrashRecovery.Interrupted||
             !Preferences.AutomaticManagement||!Preferences.CustomConversionEnabled)return null;
         bool Eligible(RunningApp a)=>!stoppedSessions.Contains(a.Session)&&OnDisplay(a)&&
             !PresentationWindow.IsIconic(a.Handle)&&!ProfilePolicy.IsMediaProcess(a.ProcessName)&&

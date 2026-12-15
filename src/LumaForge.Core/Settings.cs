@@ -69,6 +69,7 @@ public sealed class Settings
     public bool CloseToTray {get;set;}
     public bool AutomaticManagement {get;set;}=true;
     public bool CustomConversionEnabled {get;set;}=true;
+    public bool HdrOnStartup {get;set;}
     public bool StartupRequested {get;set;}
     public int VideoActivationSeconds {get;set;}
     public int ActivationSeconds {get;set;}

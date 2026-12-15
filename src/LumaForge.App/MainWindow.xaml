@@ -428,6 +428,7 @@
     <Border Style="{StaticResource Card}"><StackPanel>
      <TextBlock Style="{StaticResource Section}" Text="Startup and system tray"/>
     <CheckBox x:Name="RunStartup" Content="Run AnyHDR on Windows startup" Click="StartupChanged"/>
+    <CheckBox x:Name="StartupHdr" Content="Turn on Windows HDR at sign-in" IsEnabled="{Binding IsChecked, ElementName=RunStartup}" Click="StartupHdrChanged" ToolTip="Off starts the selected display in SDR at Windows sign-in. Games, videos and manual changes can still turn HDR on."/>
     <CheckBox x:Name="StartMinimized" Content="Start minimized" Click="OptionsChanged"/>
     <CheckBox x:Name="TrayMinimize" Content="Hide in the system tray when minimized" Click="OptionsChanged"/>
     <CheckBox x:Name="TrayClose" Content="Close button hides to tray (use tray Exit to quit)" Click="OptionsChanged"/>

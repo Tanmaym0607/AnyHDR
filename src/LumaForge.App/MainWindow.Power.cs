@@ -9,7 +9,10 @@ namespace LumaForge.App;
 public partial class MainWindow
 {
     PowerPolicy powerPolicy = new();
-    bool PowerBlocked => powerPolicy.Restricted || PowerPolicy.Blocks(Preferences, ReadVideoPower());
+    bool NativeBatteryException => Preferences.NativeBattery && requests.Owners.Contains("native-video") &&
+        ReadVideoPower() is { OnAc: false, Saver: false };
+    bool PowerBlocked => powerPolicy.Restricted && !NativeBatteryException ||
+        PowerPolicy.Blocks(Preferences, ReadVideoPower(), NativeBatteryException);
 
     void LoadPower()
     {
@@ -26,7 +29,7 @@ public partial class MainWindow
         string source = power.OnAc switch { true => "AC power", false => "Battery", _ => "Unknown" };
         string saver = power.OnAc == null ? "unknown" : power.Saver ? "on" : "off";
         string state = paused ? "Automation paused" : batteryDisplayBlocked ? "Windows disabled HDR" :
-            PowerPolicy.Blocks(Preferences,power) ? "Automatic HDR paused" :
+            PowerPolicy.Blocks(Preferences,power,NativeBatteryException) ? "Automatic HDR paused" :
             PowerPolicy.Pauses(Preferences,power) ? "Game conversion paused" : "";
         PowerSource.Text = $"Current power source · {source}   |   Energy Saver {saver}" +
             (state.Length == 0 ? "" : $"   |   {state}");
@@ -51,8 +54,8 @@ public partial class MainWindow
 
     bool ApplyPower(VideoPower power, bool active)
     {
-        if (display == null) return active;
-        var action = powerPolicy.Observe(Preferences,power,active,hdrOwned);
+        if (display == null || cameraActive) return active;
+        var action = powerPolicy.Observe(Preferences,power,active,hdrOwned,NativeBatteryException);
         if (action == PowerAction.Disable)
         {
             desktop.Restore();

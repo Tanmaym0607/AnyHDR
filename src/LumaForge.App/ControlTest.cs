@@ -77,9 +77,12 @@ public partial class MainWindow
         engine=gpu;gpu.TestPixels(samples,baseline);
         void Verify(string name){
             var actual=gpu.ReadTestPixels();var tone=CurrentTone();
+            // Adaptive presets use GPU scene statistics absent from the static CPU curve.
+            using var reference=tone.Adaptive?new GpuPipeline(0,(uint)samples.Length,1,offscreen:true):null;
+            var adaptive=reference?.TestPixels(samples,tone);
             for(int i=0;i<samples.Length;i++){
                 var q=new Vector3((float)(Half)samples[i].X,(float)(Half)samples[i].Y,(float)(Half)samples[i].Z);
-                var expected=ToneMapping.Map(q,tone,false,200);var error=Vector3.Abs(actual[i]-expected)*80;
+                var expected=adaptive?[i]??ToneMapping.Map(q,tone,false,200);var error=Vector3.Abs(actual[i]-expected)*80;
                 double delta=Math.Max(error.X,Math.Max(error.Y,error.Z));worst=Math.Max(worst,delta);
                 Check(double.IsFinite(delta)&&delta<2,$"{name}: UI → GPU mismatch at sample {i}: {delta} nits");
             }
@@ -89,7 +92,24 @@ public partial class MainWindow
             CyclePreset(NextPreset,new());Verify("Vibrant cycle");
             Check(engine==gpu&&CurrentTone()==TonePresets.Choices["Vibrant"],"preset changed session");
             CyclePreset(NextPreset,new());Verify("Natural wrap");
-            Check(CurrentTone()==baseline,"preset wrap");
+            Check(CurrentTone()==TonePresets.Natural,"preset wrap");
+            SetTone(baseline with{Contrast=1.17});ApplyTone();
+            Check(PresetPicker.SelectedItem as string=="Custom","custom tone selection");
+            CyclePreset(NextPreset,new());Verify("cycle from custom tone");
+            Check(PresetPicker.SelectedIndex==0&&CurrentTone()==TonePresets.Natural,"cycling from Custom did not skip editor entry");
+            NewLook(this,new());
+            CyclePreset(NextPreset,new());
+            Check(PresetPicker.SelectedIndex==0,"draft matching first preset trapped cycle");
+            startingWindow=targetWindow=123;
+            ConversionToggle.IsEnabled=false;
+            CyclePreset(this,new());
+            ConversionToggle.IsEnabled=true;
+            FinishPresetCycle();
+            Check(PresetPicker.SelectedIndex==1,"queued startup cycle");
+            targetWindow=0;
+            cameraActive=true;
+            Check(ColorBlock()=="Camera open"&&!CanRequestDisplay,"camera protection");
+            cameraActive=false;
             foreach(var (name,value) in new[]{("Paper white",300d),("Peak nits",1600d),("Highlight expansion",.4),("Highlight threshold",.4),("Highlight roll-off",2d),("Midtone brightness",1.5),("Shadow detail",1.8),("Contrast",1.4),("Saturation",.3),("Black lift (nits)",2d)}){
                 SetTone(baseline);ApplyTone();var before=gpu.ReadTestPixels();
                 var graphBefore=((Polyline)CurveCanvas.Children[^1]).Points.ToArray();
@@ -244,11 +264,13 @@ public partial class MainWindow
             root.Measure(new(1080,1100));
             root.Arrange(new(0,0,1080,1100));
             root.UpdateLayout();
-            var sourcePosition=SourceOverride.TranslatePoint(new(0,0),root);
-            var modePosition=ProfileMode.TranslatePoint(new(0,0),root);
-            Check(SourceOverride.ActualWidth>0&&ProfileMode.ActualWidth>0&&
+            var sourceControl=SourceOverride.Visibility==Visibility.Visible?SourceOverride:SourceOverrideIdle;
+            var modeControl=ProfileMode.Visibility==Visibility.Visible?ProfileMode:ProfileModeIdle;
+            var sourcePosition=sourceControl.TranslatePoint(new(0,0),root);
+            var modePosition=modeControl.TranslatePoint(new(0,0),root);
+            Check(sourceControl.ActualWidth>0&&modeControl.ActualWidth>0&&
                 Math.Abs(sourcePosition.Y-modePosition.Y)<1&&
-                sourcePosition.X+SourceOverride.ActualWidth<modePosition.X,
+                sourcePosition.X+sourceControl.ActualWidth<modePosition.X,
                 "Game source and processing mode should share a row");
             return $"PASS: {checks} WPF/live-GPU assertions across SDR and HDR tuning, gamma, bypass, profile selection and session controls. Worst SDR error {worst:F4} nits. No display state or user preferences changed.";
         }finally{engine=null;saveTone.Stop();}

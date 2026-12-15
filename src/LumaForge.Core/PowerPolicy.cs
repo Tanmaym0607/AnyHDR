@@ -13,13 +13,18 @@ public sealed class PowerPolicy
         p.OnAc.HasValue && ((s.DisableHdrOnBattery && p.OnAc == false) ||
                             (s.DisableHdrInSaver && p.Saver));
 
+    public static bool Blocks(Settings s, VideoPower p, bool nativeVideo) =>
+        p.OnAc.HasValue && ((s.DisableHdrOnBattery && p.OnAc == false &&
+                             !(nativeVideo && s.NativeBattery)) ||
+                            (s.DisableHdrInSaver && p.Saver));
+
     public static bool Pauses(Settings s, VideoPower p) =>
         Blocks(s,p) || (s.PauseConversionOnBattery && p.OnAc == false);
 
-    public PowerAction Observe(Settings s, VideoPower p, bool active, bool owned)
+    public PowerAction Observe(Settings s, VideoPower p, bool active, bool owned, bool nativeVideo = false)
     {
         if (!p.OnAc.HasValue) return PowerAction.None;
-        if (Blocks(s,p))
+        if (Blocks(s,p,nativeVideo))
         {
             batteryInterval |= s.DisableHdrOnBattery && p.OnAc == false;
             if (Restricted)

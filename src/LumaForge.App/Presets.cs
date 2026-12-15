@@ -19,19 +19,46 @@ public partial class MainWindow {
         if(!Preferences.ShowHdrPopups)DismissNotice();
         try{Save();}catch(Exception ex){Report(ex);}
     }
+    nint startingWindow,queuedWindow;
+    DateTime cycleUntil;
+    int queuedSteps;
+    void FinishPresetCycle(){
+        startingWindow=0;
+        int steps=queuedSteps;
+        queuedSteps=0;
+        if(engine!=null&&targetWindow==queuedWindow&&DateTime.UtcNow<cycleUntil)
+            AdvancePreset(steps);
+    }
     void CyclePreset(object sender,RoutedEventArgs e){
-        if(initializing||closing||paused||patternMode||!ConversionToggle.IsEnabled)return;
-        if(sender==this&&!smokeMode&&engine==null&&!IsActive)return;
+        if(initializing||closing||paused||patternMode)return;
+        if(!ConversionToggle.IsEnabled||(sender==this&&!smokeMode&&engine==null&&!IsActive)){
+            nint window=startingWindow!=0?startingWindow:LumaForge.Engine.PresentationWindow.GetForegroundWindow();
+            if(cameraActive||window==0||startingWindow==0&&window!=candidateWindow&&
+                !(RunningApps.SelectedItem is RunningApp app&&app.Handle==window&&ProfileFor(app)?.AutoActivate==true))return;
+            if(window!=queuedWindow||DateTime.UtcNow>=cycleUntil)queuedSteps=0;
+            queuedWindow=window;
+            queuedSteps++;
+            cycleUntil=DateTime.UtcNow.AddSeconds(10+Preferences.ActivationSeconds);
+            return;
+        }
+        AdvancePreset(1);
+    }
+    void AdvancePreset(int steps){
+        if(steps<=0||paused||closing)return;
         if(CurrentTone().Comparison!=Comparison.FullHdr||WorkingProfile?.Mode==ConversionMode.GammaOnly){
             Status.Text="Choose Full HDR to cycle image presets.";return;
         }
-        int count=PresetPicker.Items.Count-1;if(count==0)return;
-        PresetPicker.SelectedIndex=PresetPicker.SelectedIndex>=count?0:(PresetPicker.SelectedIndex+1)%count;
+        var named=Enumerable.Range(0,PresetPicker.Items.Count)
+            .Where(index=>PresetPicker.Items[index] is string name&&name!="Custom").ToArray();
+        if(named.Length==0)return;
+        int current=Array.IndexOf(named,PresetPicker.SelectedIndex);
+        PresetPicker.SelectedIndex=named[(current+steps)%named.Length];
     }
     void PickPreset(object sender,SelectionChangedEventArgs e){
         if(initializing||PresetPicker.SelectedItem is not string name)return;
         if(name=="Custom"){NewLook(sender,e);return;}
         if(!Looks.TryGetValue(name,out var preset))return;
+        draftLook=null;
         SetTone(preset);
         ApplyTone();Status.Text=name+" applied";
         if(engine!=null&&!patternMode&&output?.Visible==true)NotifyHdr(name);
