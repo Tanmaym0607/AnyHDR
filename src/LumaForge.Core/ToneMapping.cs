@@ -22,6 +22,7 @@ public sealed record ToneSettings
     public double Intensity {get;init;}=1;
     public double GamutExpansion {get;init;}
     public bool Adaptive {get;init;}
+    public bool SpatialHighlights {get;init;}
     public bool Correction {get;init;}
     public double Strength {get;init;}=1;
     public double FloorNits {get;init;}
@@ -47,9 +48,14 @@ public sealed record ToneSettings
 public static class TonePresets
 {
     public static ToneSettings Natural => new(){Correction=true};
+    public static ToneSettings Reference => Natural with {
+        SpatialHighlights=true,Adaptive=true,PeakNits=450,Expansion=1,
+        Threshold=.72,RollOff=1,HighlightDesaturation=.06
+    };
     public static readonly IReadOnlyDictionary<string,ToneSettings> Choices=new Dictionary<string,ToneSettings>{
         ["Accurate / Natural"]=Natural,
         ["Faithful"]=Natural with {Expansion=.12,Threshold=.88,RollOff=1.4},
+        ["Reference HDR"]=Reference,
         ["Cinematic"]=Natural with {Adaptive=true,PaperWhite=170,Expansion=.48,Threshold=.73,RollOff=1.5,Contrast=1.04,Shadow=1.12,Saturation=.98},
         ["Balanced"]=Natural with {Adaptive=true,PaperWhite=180,Expansion=.5,Threshold=.75,RollOff=1.15},
         ["Vivid"]=Natural with {Adaptive=true,Gamma=2.2,PaperWhite=200,Expansion=.75,Threshold=.7,Saturation=1.08},
@@ -80,7 +86,16 @@ public static class ToneMapping
         t=Math.Pow(t,s.RollOff); double h=t*t*(3-2*t);
         return s.BlackLift+(s.PaperWhite-s.BlackLift)*y+(s.PeakNits-s.PaperWhite)*s.Expansion*s.Intensity*h;
     }
-    public static Vector3 Map(Vector3 input,ToneSettings s,bool linear=false,double sourceWhite=80,bool native=false,double sceneScale=1)
+    // A point sample has no surroundings. Use zero for uniform fields, one for the
+    // upper envelope in the graph, or the measured local contrast for an image.
+    public static double HighlightWeight(double center,double nearMax,double farMax){
+        static double Window(double d){
+            double t=Math.Clamp((d-.08)/.57,0,1);
+            return t*t*(3-2*t);
+        }
+        return Window(center-farMax)*(.35+.65*Window(center-nearMax));
+    }
+    public static Vector3 Map(Vector3 input,ToneSettings s,bool linear=false,double sourceWhite=80,bool native=false,double sceneScale=1,double spatialWeight=0)
     {
         if(native)return HdrColor.Native(input,s);
         if(linear&&s.Comparison==Comparison.Original)return input;
@@ -93,7 +108,8 @@ public static class ToneMapping
         var original=rgb;
         rgb=new Vector3(y)+(rgb-new Vector3(y))*(float)(s.Comparison==Comparison.FullHdr?s.Saturation:1);
         float n=(float)Luminance(y,s);
-        if(s.Adaptive&&sceneScale!=1)n-=(float)((n-Luminance(y,s with{Expansion=0}))*(1-sceneScale));
+        double scale=(s.Adaptive?sceneScale:1)*(s.SpatialHighlights?Math.Clamp(spatialWeight,0,1):1);
+        if(scale!=1)n-=(float)((n-Luminance(y,s with{Expansion=0}))*(1-scale));
         rgb*=n/y;
         // Desaturate toward equal-luminance gray just enough to fit the positive Rec.709 RGB cube.
         float amount=1;

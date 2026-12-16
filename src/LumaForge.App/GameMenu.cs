@@ -15,6 +15,10 @@ public partial class MainWindow {
         nint target=targetWindow!=0?targetWindow:(RunningApps.SelectedItem as RunningApp)?.Handle??0;
         if(menuOpen&&menuTarget!=0&&PresentationWindow.IsWindow(menuTarget)&&IsActive)target=menuTarget;
         bool focused=!paused&&!patternMode&&target!=0&&(PresentationWindow.GetForegroundWindow()==target||menuOpen&&IsActive);
+        // Leave ReShade's default menu key available when it owns game rendering.
+        if(focused&&Preferences.MenuKey.Equals("Home",StringComparison.OrdinalIgnoreCase)&&
+            (advancedSession.Pid!=0||RunningApps.SelectedItem is RunningApp app&&inspector.Check(app.Path).ExternalHdr))
+            focused=false;
         menuTarget=target;
         UpdateMenuShortcut(focused);
     }

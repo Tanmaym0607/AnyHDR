@@ -51,6 +51,22 @@ float channel(float x){
     if(comparison<.5||gamma==0)return linearInput>.5?x:decode(x);
     return response(linearInput>.5?encode(x):x);
 }
+float neighborY(int2 pos,int2 end){
+    return dot(source.Load(int3(clamp(pos,0,end),0)).rgb,Luma)*80/sourceWhite;
+}
+float surroundMax(int2 pos,int2 end,int r){
+    return max(max(neighborY(pos+int2(r,0),end),neighborY(pos-int2(r,0),end)),
+               max(neighborY(pos+int2(0,r),end),neighborY(pos-int2(0,r),end)));
+}
+// Preserve the base response. A bright side of a boundary suppresses expansion.
+float localWeight(int2 pos,float center){
+    uint w,h;source.GetDimensions(w,h);
+    int2 end=int2(w,h)-1;
+    int r=clamp((int)(h/180),2,12);
+    float inner=smoothstep(.08,.65,center-surroundMax(pos,end,r));
+    float outer=smoothstep(.08,.65,center-surroundMax(pos,end,3*r));
+    return outer*(.35+.65*inner);
+}
 float4 processFrame(Vertex v,bool simple) {
     float3 input=source.Load(int3(v.position.xy,0)).rgb;
     if(!simple&&pattern==0){
@@ -80,6 +96,8 @@ float4 processFrame(Vertex v,bool simple) {
     z=simple?saturate(y):lerp(saturate(y),z,intensity);
     float t=pow(saturate((z-threshold)/(1-threshold)),rolloff);
     float boost=expansion*intensity;
+    [branch] if(!simple && windowColor.w>.5 && t>0)
+        boost*=localWeight(int2(v.position.xy),dot(input,Luma));
     [branch] if(!simple&&adaptive>.5)boost*=scene.Load(int3(0,0,0));
     float n=blackLift+(paper-blackLift)*z+(peak-paper)*boost*t*t*(3-2*t);
     float3 original=rgb;
@@ -100,9 +118,6 @@ float3 pq(float3 nits){
 }
 // A spatial highlight needs a bright center with darker surrounds. Diffuse white
 // fields, edges with a bright side, and ordinary midtones retain the source white.
-float neighborY(int2 pos,int2 end){
-    return dot(source.Load(int3(clamp(pos,0,end),0)).rgb,Luma)*80/sourceWhite;
-}
 float4 displayFrame(float4 c,int2 pos){
     // Only on the display branch of a confirmed, neutral SDR window.
     if(pattern==0 && nativeInput<.5 && comparison==1 && linearInput>.5 && gamma==0 && (panelB.w>0 || panelR.w>0 || windowColor.x>0 || windowColor.y>0)){
@@ -126,8 +141,7 @@ float4 displayFrame(float4 c,int2 pos){
             uint w,h;source.GetDimensions(w,h);
             int2 end=int2(w,h)-1;
             int r=clamp((int)(h/180),2,12);
-            float surround=max(max(neighborY(pos+int2(r,0),end),neighborY(pos-int2(r,0),end)),
-                               max(neighborY(pos+int2(0,r),end),neighborY(pos-int2(0,r),end)));
+            float surround=surroundMax(pos,end,r);
             float pointWeight=smoothstep(.72,1,y)*smoothstep(.22,.78,y-surround);
             c.rgb*=1+windowColor.y*windowColor.z*pointWeight;
         }

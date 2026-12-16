@@ -48,7 +48,9 @@ public partial class MainWindow {
         if(!active||!apps.Any(a=>a.Session==passthroughSession))passthroughSession=0;
         if(!active||foreground==null||!OnDisplay(foreground)||p==null||passthroughSession==foreground.Session||
             !Preferences.AutomaticManagement||!p.ConversionAllowed||!p.AutoActivate||manualSuppressed)return;
-        if(p.Mode!=ConversionMode.NativeHdrPassthrough&&!(p.Mode==ConversionMode.Automatic&&
+        var info=inspector.Check(foreground.Path);
+        if(info.Requested(p)||info.SourceUnavailable)return;
+        if(!(info.ProtectHdr&&info.Capture(p)==ProcessingPath.Bypass)&&p.Mode!=ConversionMode.NativeHdrPassthrough&&!(p.Mode==ConversionMode.Automatic&&
             ProfilePolicy.ConfirmedHdr(p.Source)&&ProfilePolicy.Resolve(p)==ProcessingPath.Bypass))return;
         passthroughSession=foreground.Session;
         NotifyHdr("HDR passthrough");

@@ -13,7 +13,7 @@ using static Vortice.Direct3D11.D3D11;
 using static Vortice.DXGI.DXGI;
 namespace LumaForge.Engine;
 
-public sealed record CapturedPair(int Width,int Height,Half[] Source,Half[] Converted,double SourceWhite,ToneSettings Tone,string Adapter,double AgeMs,ProcessingPath Route,SourceStatus Evidence);
+public sealed record CapturedPair(int Width,int Height,Half[] Source,Half[] Converted,double SourceWhite,ToneSettings Tone,string Adapter,double AgeMs,ProcessingPath Route,SourceStatus Evidence,Half[] Display,double DisplayLimit);
 public sealed partial class GpuPipeline:IDisposable
 {
     readonly object gate=new();
@@ -223,17 +223,17 @@ public sealed partial class GpuPipeline:IDisposable
         }
     }
     public void DrawPattern(int mode=1){lock(gate){if(!disposed)Draw(Math.Clamp(mode,1,4),false);}}
-    void Draw(int pattern,bool linear,bool redraw=false,ID3D11RenderTargetView? export=null){
+    void Draw(int pattern,bool linear,bool redraw=false,ID3D11RenderTargetView? export=null,bool displayExport=false){
         bool dual=sink!=null&&export==null&&pattern==0&&!redraw;
         bool analyze=UseScene&&pattern==0&&(sceneTime==0||!redraw&&export==null);
-        SetParameters(pattern,linear,export!=null,analyze);
+        SetParameters(pattern,linear,export!=null&&!displayExport,analyze,displayExport);
         if(dual){
             try{BindMaster();}
             catch(Exception ex){SinkError=ex.Message;sink=null;ReleaseMaster();dual=false;}
         }
         if(!dual)context.OMSetRenderTargets(export??target!);
         context.RSSetViewport(0,0,width,height);
-        bool simple=linear&&pattern==0&&Route==ProcessingPath.ReconstructSdr&&!hdr10&&displayLimit==0&&
+        bool simple=linear&&pattern==0&&!settings.SpatialHighlights&&Route==ProcessingPath.ReconstructSdr&&!hdr10&&displayLimit==0&&
             settings is {Comparison:Comparison.FullHdr,Gamma:0,Contrast:1,Shadow:1,Midtone:1,Adaptive:false,Correction:false,GamutExpansion:0};
         context.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);context.VSSetShader(vs);context.PSSetShader(dual?dualPs!:simple?naturalPs:ps);
         context.PSSetConstantBuffer(0,constants);context.PSSetShaderResource(0,source!);
@@ -282,7 +282,11 @@ public sealed partial class GpuPipeline:IDisposable
                     return pixels;
                 }finally{context.Unmap(staging,0);}
             }
-            return new((int)width,(int)height,Read(copy),Read(output),sourceWhite,settings,Adapter,lastAcquired==0?0:Stopwatch.GetElapsedTime(lastAcquired).TotalMilliseconds,Route,Evidence);
+            var original=Read(copy);
+            var converted=Read(output);
+            Draw(0,true,export:view,displayExport:true);
+            context.OMSetRenderTargets((ID3D11RenderTargetView)null!);
+            return new((int)width,(int)height,original,converted,sourceWhite,settings,Adapter,lastAcquired==0?0:Stopwatch.GetElapsedTime(lastAcquired).TotalMilliseconds,Route,Evidence,Read(output),displayLimit);
         }
     }
     // Explicit diagnostic path only: no readback in ordinary conversion.

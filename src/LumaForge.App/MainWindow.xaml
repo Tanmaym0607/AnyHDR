@@ -58,7 +58,10 @@
          <DockPanel><Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshApps"/><ComboBox x:Name="RunningApps" ItemTemplate="{StaticResource GameChoice}" AutomationProperties.Name="Selected game" Tag="Select a running game" SelectionChanged="RunningAppChanged"/></DockPanel>
     </DockPanel>
     <TextBlock x:Name="ConversionCaption" Text="Conversion off · Windows HDR is managed separately." Foreground="#A6E9D4"/>
-    <TextBlock Text="For SDR games, turn off Auto HDR and RTX HDR before converting. For native HDR, confirm the source in Profiles." Foreground="#A5BACA" FontSize="13" Margin="0,5"/>
+    <DockPanel Margin="0,6,0,0">
+     <Button DockPanel.Dock="Right" Content="Manage in Profiles" Click="ManageEngine" Padding="12,5"/>
+     <TextBlock x:Name="EngineSummary" Text="Select a game to check HDR compatibility." TextWrapping="Wrap" Foreground="#A5BACA" VerticalAlignment="Center"/>
+    </DockPanel>
     </StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel>
      <DockPanel><TextBlock Style="{StaticResource Section}" Text="Image preset"/>
@@ -74,6 +77,7 @@
          <Style.Triggers>
           <DataTrigger Binding="{Binding}" Value="Accurate / Natural"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#81DED2" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
           <DataTrigger Binding="{Binding}" Value="Faithful"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#A6BCCA" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
+          <DataTrigger Binding="{Binding}" Value="Reference HDR"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#11233D" Offset="0"/><GradientStop Color="#63CBC2" Offset=".84"/><GradientStop Color="#FFF1B0" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
           <DataTrigger Binding="{Binding}" Value="Cinematic"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#E5AC79" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
           <DataTrigger Binding="{Binding}" Value="Balanced"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#75BBF5" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
           <DataTrigger Binding="{Binding}" Value="Vivid"><Setter Property="Fill"><Setter.Value><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#264355" Offset="0"/><GradientStop Color="#B696ED" Offset=".72"/><GradientStop Color="#F3FCFF" Offset="1"/></LinearGradientBrush></Setter.Value></Setter></DataTrigger>
@@ -108,7 +112,8 @@
     <Border Style="{StaticResource Card}"><StackPanel>
 
     <Expander x:Name="ImageControls" Header="Advanced image controls" Foreground="White"><StackPanel>
-    <CheckBox x:Name="Grade" Content="Advanced HDR correction" Click="GradeChanged" ToolTip="Adjust HDR color and black levels. On confirmed HDR, skip SDR reconstruction entirely."/>
+    <CheckBox x:Name="Grade" Content="Colour and luminance correction" Click="GradeChanged" ToolTip="Adjust colour, highlight saturation and black levels. This does not enable game integration."/>
+    <CheckBox x:Name="Spatial" Content="Reserve peak brightness for small highlights" Click="GradeChanged" ToolTip="Compare bright details with nearby pixels to keep broad white surfaces close to paper white."/>
     <CheckBox x:Name="AdaptScene" Content="Reduce highlight expansion in bright scenes" Click="GradeChanged" ToolTip="Uses a small GPU luminance sample. Disable for a fixed response."/>
     <TextBlock x:Name="GradeHint" Foreground="#A6E9D4" Margin="0,3,0,8"/>
     <WrapPanel x:Name="CustomBase"><TextBlock VerticalAlignment="Center" Text="Base gamma"/><Button Content="Default (sRGB)" Click="ResetGameGamma"/><Button Content="Custom gamma" Click="CustomCurve"/></WrapPanel>
@@ -182,6 +187,30 @@
     <WrapPanel><Button Content="Save running game" Click="SaveProfile"/><Button Content="Add game…" Click="NewProfile"/><Button x:Name="ScanGamesButton" Content="Refresh" Click="ScanLibraries"/><Button Content="Duplicate" Click="DuplicateProfile"/><Button Content="Remove profile" ToolTip="Remove from AnyHDR and keep the installed game" Click="DeleteProfile"/></WrapPanel>
     </StackPanel></Border>
     <Border Style="{StaticResource Card}"><StackPanel>
+     <TextBlock Style="{StaticResource Section}" Text="Rendering engine"/>
+     <TextBlock x:Name="EngineTitle" Text="Universal HDR" Foreground="#92E3EA" FontWeight="SemiBold" Margin="0,2,0,4"/>
+     <CheckBox x:Name="AdvancedEngine" Content="Use Advanced HDR when available" IsEnabled="False" Click="AdvancedEngineChanged" ToolTip="Prefer a compatible game-specific renderer. Otherwise keep the current processing mode."/>
+     <StackPanel x:Name="AdvancedWarning" Visibility="Collapsed" Margin="0,6">
+      <TextBlock x:Name="AdvancedWarningText" TextWrapping="Wrap" Foreground="#FFC377"/>
+      <WrapPanel>
+       <Button Content="Continue anyway" Click="ConfirmAdvanced"/>
+       <Button Content="Cancel" Click="CancelAdvanced"/>
+      </WrapPanel>
+     </StackPanel>
+     <Expander x:Name="StoryHdr" Header="GTA V Story Mode · External HDR options" Visibility="Collapsed" Foreground="#92E3EA" Margin="0,6">
+      <StackPanel Margin="0,6,0,0">
+       <TextBlock Foreground="#FFC377" TextWrapping="Wrap" Text="Story Mode only. Game modifications can risk an account ban in GTA Online. AnyHDR cannot tell when you switch modes."/>
+       <TextBlock Margin="0,6" TextWrapping="Wrap" Text="The in-game renderer currently supports Cyberpunk only. Continue with external processing for GTA V. Choose the actual game output below."/>
+       <ComboBox x:Name="StorySource" AutomationProperties.Name="GTA V Story Mode output" SelectedIndex="0">
+        <ComboBoxItem Content="Select the game’s output"/>
+        <ComboBoxItem Content="SDR → Reference HDR"/>
+        <ComboBoxItem Content="Native HDR → HDR correction"/>
+       </ComboBox>
+       <TextBlock TextWrapping="Wrap" Foreground="#A5BACA" Margin="0,6" Text="This saves the source and mode for this profile and switches conversion to manual start. Use HDR in Game conversion to start. Stop before switching to Online."/>
+       <Button HorizontalAlignment="Left" Content="Save external settings" Click="ContinueStoryHdr"/>
+      </StackPanel>
+     </Expander>
+     <TextBlock x:Name="EngineReason" Text="Select a saved game to check compatibility." Foreground="#A5BACA" TextWrapping="Wrap" Margin="0,3,0,12"/>
      <TextBlock Style="{StaticResource Section}" Text="Game settings"/>
     <Grid Margin="0,6,0,0">
      <Grid.ColumnDefinitions>

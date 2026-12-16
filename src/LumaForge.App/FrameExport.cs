@@ -52,6 +52,7 @@ internal static class FrameExport {
     public static void Write(string folder,CapturedPair frame){
         Directory.CreateDirectory(folder);
         int w=frame.Width,h=frame.Height;Exr(Path.Combine(folder,"source.exr"),w,h,frame.Source);Exr(Path.Combine(folder,"processed.exr"),w,h,frame.Converted);
+        Exr(Path.Combine(folder,"display.exr"),w,h,frame.Display);
         var bytes=new byte[checked(w*h*6)];long[] histogram=new long[9];double[] edges=[1,10,80,160,250,400,600,1000];double max=0,sum=0;long hits=0,invalid=0,negative=0;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int i=(y*w+x)*4;
@@ -79,6 +80,6 @@ internal static class FrameExport {
         }
         var bitmap=BitmapSource.Create(w*2,h,96,96,PixelFormats.Rgb24,null,bytes,w*6);bitmap.Freeze();
         var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));using(var f=File.Create(Path.Combine(folder,"comparison-sdr.png")))png.Save(f);
-        File.WriteAllText(Path.Combine(folder,"metadata.json"),JsonSerializer.Serialize(new{frame.Width,frame.Height,frame.SourceWhite,frame.Tone,frame.Adapter,frame.AgeMs,Path=frame.Route.ToString(),Evidence=frame.Evidence.ToString(),ColorSpace="Linear scRGB, Rec.709/D65, 1.0 = 80 nits",Preview="Source left, processed right; same SDR luminance shoulder and sRGB transfer",HistogramEdgesNits=edges,HistogramCounts=histogram,MaximumLuminanceNits=max,MeanLuminanceNits=sum/(w*h),AtConfiguredChannelCeiling=hits,NegativePixels=negative,InvalidPixels=invalid},SettingsStore.Json));
+        File.WriteAllText(Path.Combine(folder,"metadata.json"),JsonSerializer.Serialize(new{frame.Width,frame.Height,frame.SourceWhite,frame.Tone,frame.Adapter,frame.AgeMs,frame.DisplayLimit,DisplayStage="Linear after display trim and before PQ encoding or OS composition",Path=frame.Route.ToString(),Evidence=frame.Evidence.ToString(),ColorSpace="Linear scRGB, Rec.709/D65, 1.0 = 80 nits",Preview="Source left, processed right; same SDR luminance shoulder and sRGB transfer",HistogramEdgesNits=edges,HistogramCounts=histogram,MaximumLuminanceNits=max,MeanLuminanceNits=sum/(w*h),AtConfiguredChannelCeiling=hits,NegativePixels=negative,InvalidPixels=invalid},SettingsStore.Json));
     }
 }

@@ -16,7 +16,7 @@ public static class Program
             if(args.Contains("--export-test")){
                 using var gpu=new GpuPipeline(0,8,1,offscreen:true);
                 Vector3[] chart=[new(0),new(2),new(.5f,.2f,.1f),new(1,0,0),new(0,1,0),new(0,0,1),new(.005f),new(2.5f)];
-                gpu.TestPixels(chart,new ToneSettings(),true);var pair=gpu.Snapshot();
+                gpu.TestPixels(chart,new ToneSettings(),true,limit:250);var pair=gpu.Snapshot();
                 for(int i=0;i<chart.Length;i++){
                     if(pair.Source[i*4]!=(Half)chart[i].X)throw new IOException("Source readback mismatch");
                     var expected=ToneMapping.Map(chart[i],pair.Tone,true,pair.SourceWhite);

@@ -27,7 +27,6 @@ public partial class MainWindow
         PresetPicker.SelectedItem=name;
         bool custom=name=="Custom"||Preferences.CustomLooks.ContainsKey(name);
         DeleteLookButton.IsEnabled=name!="Custom";
-        Grade.Visibility=AdaptScene.Visibility=custom?Visibility.Collapsed:Visibility.Visible;
         CustomBase.Visibility=custom&&!NativeView?Visibility.Visible:Visibility.Collapsed;
     }
     void NewLook(object sender,RoutedEventArgs e){

@@ -243,4 +243,53 @@ foreach(var request in new ColorRequest[]{new(ColorMethod.Match,2),new(ColorMeth
         Check(request.Permitted(new(){Comparison=comparison,Gamma=gammaValue},path,status)==expected,"Source isolation");
     }
 }
+{
+    var force=new GameProfile{Mode=ConversionMode.ForceSdrToHdr,Source=SourceStatus.ConfirmedSdr};
+    var ready=new GameEvidence(IntegrationStatus.Ready,HdrConfigured:true,Build:GameCompatibility.CyberpunkBuild,Pq:true);
+    Check(!ready.Requested(force)&&ready.Capture(force,true)==ProcessingPath.Bypass,"PQ needs explicit permission and never gets SDR expansion");
+    var approved=force with{AdvancedHdrBuild=ready.Build};
+    var preference=force with{Executable="Cyberpunk2077.exe",PreferAdvancedHdr=true};
+    var reloaded=System.Text.Json.JsonSerializer.Deserialize<GameProfile>(System.Text.Json.JsonSerializer.Serialize(preference))!;
+    Check(reloaded.PreferAdvancedHdr&&ready.Requested(reloaded),"Saved preference is used when the matching integration becomes available");
+    Check(!ready.Requested(reloaded with{Executable="GTA5.exe"}),"Preference cannot transfer between titles");
+    foreach(var state in new[]{IntegrationStatus.Unknown,IntegrationStatus.Protected,IntegrationStatus.StoryModeChoice}){
+        var unsupported=new GameEvidence(state);
+        Check(!unsupported.Requested(reloaded)&&unsupported.Capture(reloaded)==unsupported.Capture(force),"Preference preserves fallback");
+    }
+    Check(ready.Requested(approved)&&ready.Capture(approved)==ProcessingPath.Bypass,"Advanced and external paths are exclusive");
+    Check(!ready.Requested(approved with{AdvancedHdrBuild="stale"}),"Consent scoped to a build");
+    Check(!ready.Requested(approved with{ConversionAllowed=false}),"Disabled game blocks add-on");
+    foreach(var other in new[]{SourceStatus.WindowsAutoHdr,SourceStatus.NvidiaRtxHdr,SourceStatus.OtherHdr})
+        Check(!ready.Requested(approved with{Source=other}),"An existing HDR enhancement blocks advanced rendering");
+    foreach(var disabled in new[]{ConversionMode.Disabled,ConversionMode.NativeHdrPassthrough,ConversionMode.GammaOnly})
+        Check(!ready.Requested(approved with{Mode=disabled}),"Explicit mode blocks integration");
+    foreach(var status in Enum.GetValues<IntegrationStatus>()){
+        var candidate=ready with{Status=status};
+        Check(candidate.Requested(approved)==(status==IntegrationStatus.Ready),"Allowlist is closed by default");
+        Check(candidate.Capture(force,true)==ProcessingPath.Bypass,"Force cannot expand known HDR");
+    }
+    foreach(var unsafeSource in new[]{ready with{ExternalHdr=true},ready with{SourceUnavailable=true},
+        ready with{Pq=false},ready with{Build="unknown"}})
+        Check(!unsafeSource.CanEnable&&unsafeSource.Capture(approved,true)==ProcessingPath.Bypass,"Suspend incompatible integrations");
+    Check(new GameEvidence(IntegrationStatus.Protected).Capture(force)==ProcessingPath.ReconstructSdr,"Protected game stays on external capture");
+    Check(GameCompatibility.ProtectedTitle("VALORANT-Win64-Shipping.EXE")&&!GameCompatibility.ProtectedTitle("example.exe"),"Known restrictions");
+    foreach(var (value,output) in new[]{("HDR10_PQ",GameOutput.Pq),("HDR10_scRGB",GameOutput.ScRgb),("Off",GameOutput.Sdr),("unexpected",GameOutput.Unknown)}){
+        var data=System.Text.Json.JsonSerializer.SerializeToElement(new {groups=new[]{new {name="HDRModes",value}}});
+        Check(GameCompatibility.CyberpunkHdr(data)==output,"Read nested game output");
+    }
+    var reference=TonePresets.Reference;
+    Check(!TonePresets.Natural.SpatialHighlights&&reference.SpatialHighlights,"Reference HDR is opt-in");
+    Near(ToneMapping.HighlightWeight(1,1,1),0,1e-6,"Suppress flat field expansion");
+    Near(ToneMapping.HighlightWeight(1,0,0),1,1e-6,"Isolated glint expands");
+    Near(ToneMapping.Map(Vector3.One,reference).X*80,160,.002,"Large whites stay at paper white");
+    Near(ToneMapping.Map(Vector3.One,reference,spatialWeight:1).X*80,450,.002,"Point highlight reaches peak");
+    double previous=-1;
+    for(int code=0;code<=255;code++){
+        var gray=code/255f;
+        double n=ToneMapping.Map(new Vector3(gray),reference,spatialWeight:1).X*80;
+        Check(n>previous,"Preserve code separation for a fixed neighbourhood");
+        if(ToneMapping.Decode(gray)<=reference.Threshold)Near(n,160*ToneMapping.Decode(gray),.003,"SDR shadow and midtone identity");
+        previous=n;
+    }
+}
 Console.WriteLine($"PASS: {assertions.ToString("N0",System.Globalization.CultureInfo.InvariantCulture)} numerical, gamut, profile, browser protocol and HDR ownership assertions.");

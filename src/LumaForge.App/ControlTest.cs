@@ -16,6 +16,26 @@ public partial class MainWindow
         if(!smokeMode)throw new InvalidOperationException("Isolated controls test required");
         int checks=0;double worst=0;
         void Check(bool value,string message){checks++;if(!value)throw new InvalidDataException(message);}
+        var protectedGame=inspector.Check("VALORANT-Win64-Shipping.exe",true);
+        Check(protectedGame.Status==IntegrationStatus.Protected&&!protectedGame.CanEnable&&
+            protectedGame.Reason.Contains("Anti-cheat"),"Protected game must warn and block integration");
+        var control=new AdvancedSession();
+        try{
+            control.Start(Environment.ProcessId);
+            using var mapping=System.IO.MemoryMappedFiles.MemoryMappedFile.OpenExisting(@"Local\AnyHDR.CP2077.v1."+Environment.ProcessId);
+            using var peer=mapping.CreateViewAccessor();
+            control.Publish(1);
+            Check(!control.Active(Environment.ProcessId)&&peer.ReadInt32(8)==1,"Requested add-on is not active before acknowledgement");
+            peer.Write(16,Environment.TickCount64);
+            Check(control.Active(Environment.ProcessId)&&!control.Active(Environment.ProcessId+1),"Acknowledgement is process specific");
+            control.Publish(0);
+            Check(!control.Active(Environment.ProcessId)&&peer.ReadInt32(8)==0,"Original comparison revokes the active variant");
+            control.Publish(1);
+            peer.Write(16,Environment.TickCount64-3000);
+            Check(!control.Active(Environment.ProcessId),"Stale acknowledgement");
+            control.Stop();
+            Check(peer.ReadInt64(0)==0,"Stop immediately clears permission");
+        }finally{control.Stop();}
         for(int step=20;step<=120;step++){
             double previous=0;
             for(int i=0;i<256;i++){
@@ -95,6 +115,10 @@ public partial class MainWindow
             Check(CurrentTone()==TonePresets.Natural,"preset wrap");
             SetTone(baseline with{Contrast=1.17});ApplyTone();
             Check(PresetPicker.SelectedItem as string=="Custom","custom tone selection");
+            Check(Grade.Visibility==Visibility.Visible&&AdaptScene.Visibility==Visibility.Visible,"Custom correction controls missing");
+            SetTone(TonePresets.Reference);
+            Check(CurrentTone()==TonePresets.Reference&&Spatial.IsChecked==true,"Reference preset did not round-trip");
+            SetTone(baseline with{Contrast=1.17});
             CyclePreset(NextPreset,new());Verify("cycle from custom tone");
             Check(PresetPicker.SelectedIndex==0&&CurrentTone()==TonePresets.Natural,"cycling from Custom did not skip editor entry");
             NewLook(this,new());
@@ -217,6 +241,35 @@ public partial class MainWindow
             targetSession=42;engine=gpu;ConversionToggle.Content="SDR";StartConversion(this,new());
             Check(engine==null&&Equals(ConversionToggle.Content,"HDR")&&stoppedSessions.Contains(42),"single toggle did not stop and pause conversion");
             RefreshProfileList();SelectProfile(profile);
+            Check(AdvancedEngine.IsEnabled&&EngineReason.Text.Contains("unverified"),"Unknown game preference unavailable");
+            AdvancedEngine.IsChecked=true;AdvancedEngineChanged(this,new());
+            Check(AdvancedWarning.Visibility==Visibility.Visible&&!profile.PreferAdvancedHdr,"Consent required");
+            CancelAdvanced(this,new());
+            Check(AdvancedEngine.IsChecked==false&&!profile.PreferAdvancedHdr,"Cancelled preference");
+            AdvancedEngine.IsChecked=true;AdvancedEngineChanged(this,new());ConfirmAdvanced(this,new());
+            Check(AdvancedEngine.IsChecked==true&&profile.PreferAdvancedHdr&&!ProfileEvidence(profile).Requested(profile),"Unsupported preference must stay inactive");
+            AdvancedEngine.IsChecked=false;AdvancedEngineChanged(this,new());
+            Check(!profile.PreferAdvancedHdr&&profile.AdvancedHdrBuild==null,"Preference revoked");
+            foreach(string exe in new[]{"GTA5.exe","GTA5_Enhanced.exe"}){
+                var gta=new GameProfile{Name="Story Mode",Executable=exe,Tone=TonePresets.Natural};
+                Preferences.Profiles.Add(gta);RefreshProfileList();SelectProfile(gta);
+                Check(StoryHdr.Visibility==Visibility.Visible&&AdvancedEngine.IsEnabled,"Missing Story Mode choice");
+                AdvancedEngine.IsChecked=true;AdvancedEngineChanged(this,new());ConfirmAdvanced(this,new());
+                Check(gta.PreferAdvancedHdr&&AdvancedEngine.IsChecked==true&&!ProfileEvidence(gta).Requested(gta),"Story preference without a game renderer");
+                ContinueStoryHdr(this,new());
+                Check(gta.AutoActivate&&gta.Source==SourceStatus.Unknown,"No selection must leave profile untouched");
+                StorySource.SelectedIndex=1;ContinueStoryHdr(this,new());
+                Check(!gta.AutoActivate&&gta.Tone==TonePresets.Reference&&gta.SavedTone==TonePresets.Natural&&
+                    ProfileEvidence(gta).Capture(gta,true)==ProcessingPath.ReconstructSdr,"Manual Story Mode SDR");
+                StorySource.SelectedIndex=2;ContinueStoryHdr(this,new());
+                Check(!gta.AutoActivate&&!ProfileEvidence(gta).CanEnable&&gta.AdvancedHdrBuild==null&&
+                    ProfileEvidence(gta).Capture(gta,true)==ProcessingPath.CorrectHdr,"Manual Story Mode native HDR");
+                Preferences.Profiles.Remove(gta);
+            }
+            RefreshProfileList();SelectProfile(profile);
+            Check(StoryHdr.Visibility==Visibility.Collapsed,"Story mode option must follow the selected game");
+            foreach(string exe in new[]{"TslGame.exe","RobloxPlayerBeta.exe","GTA5_Enhanced_BE.exe","GTA5_BE.exe"})
+                Check(inspector.Check(exe).Status==IntegrationStatus.Protected,"Protected executable must remain locked");
             Preferences.SyncWindows=true;profile.Source=SourceStatus.ConfirmedSdr;
             ProfileAuto.IsChecked=false;ProfileAutoChanged(this,new());
             Check(!profile.AutoActivate&&profile.WindowsHdrOnLaunch==true,"Auto conversion must be independent");

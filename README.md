@@ -9,7 +9,11 @@ Created by Tanmay Mathur · Windows x64 · GPL-3.0-only
 
 Convert indie and AAA games from SDR to HDR, or improve the look of existing HDR with AnyHDR.
 
-AnyHDR manages Windows HDR and processes a selected game window in real time. It uses Windows Graphics Capture, Direct3D 11 and a linear-light shader. The game keeps its own window and input. No injection into games is required.
+AnyHDR manages Windows HDR and processes a selected game window in real time. It uses Windows Graphics Capture, Direct3D 11 and a linear-light shader. The game keeps its own window and input. External capture works without game modifications. The optional [Cyberpunk 2077 add-on](docs/CYBERPUNK.md) applies HDR inside the game through ReShade.
+
+## New in 1.1
+
+Choose **Reference HDR** for an SDR-like look with brighter small reflections. In **Profiles**, select **Use Advanced HDR when available** to prefer a supported game renderer. Game conversion shows whether it is active. The optional Cyberpunk integration is a separate download.
 
 ## Set HDR once for each game
 

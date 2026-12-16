@@ -81,7 +81,7 @@ public partial class MainWindow
             !Preferences.AutomaticManagement||!Preferences.CustomConversionEnabled)return null;
         bool Eligible(RunningApp a)=>!stoppedSessions.Contains(a.Session)&&OnDisplay(a)&&
             !PresentationWindow.IsIconic(a.Handle)&&!ProfilePolicy.IsMediaProcess(a.ProcessName)&&
-            ProfileFor(a) is {AutoActivate:true,ConversionAllowed:true} profile&&ProfilePolicy.Resolve(profile)!=ProcessingPath.Bypass;
+            ProfileFor(a) is {AutoActivate:true,ConversionAllowed:true} profile&&inspector.Check(a.Path).Capture(profile)!=ProcessingPath.Bypass;
         var candidate=foreground!=null&&Eligible(foreground)?foreground:null;
         if(candidate==null&&engine==null){
             // Arm a single unambiguous game while focus is elsewhere. FastTick gates actual rendering.
@@ -119,14 +119,14 @@ public partial class MainWindow
             var app=live?libraryApps.FirstOrDefault(a=>a.Handle==targetWindow):null;
             p.Mode=mode;
             p.Tone=ModeTone(mode,p.Tone);
-            var path=ProfilePolicy.Resolve(p);
-            bool restart=live&&path!=sessionPath;
+            var path=ProfileEvidence(p).Capture(p);RefreshEngineCard();
+            bool restart=live&&(advancedSession.Pid!=0?!ProfileEvidence(p).Requested(p):path!=sessionPath);
             if(restart)Stop();
-            if(live||engine==null){SetTone(p.Tone);SendTone(p.Tone);}
+            if(live||engine==null&&advancedSession.Pid==0){SetTone(p.Tone);SendTone(p.Tone);}
             ProfileWindowsHdr.IsChecked=ProfilePolicy.RequestsWindowsHdr(p,Preferences.SyncWindows);
             Save();
             Status.Text=mode==ConversionMode.NativeHdrCorrection&&!ProfilePolicy.ConfirmedHdr(p.Source)?
-                "Mode saved. Confirm an HDR source in Advanced and save the profile.":"Processing mode saved.";
+                "Mode saved. Confirm an HDR source in Profiles and save the profile.":"Processing mode saved.";
             if(!smokeMode){
                 if(restart&&path!=ProcessingPath.Bypass&&app!=null&&!paused&&!busy)await Start(app,p,followDisplay:true);
                 else await Tick();

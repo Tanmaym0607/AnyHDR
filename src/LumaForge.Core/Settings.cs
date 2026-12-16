@@ -11,6 +11,9 @@ public sealed record GameProfile
     public ToneSettings? SavedTone {get;set;}
     public DateTimeOffset LastUsed {get;set;}
     public bool ConversionAllowed {get;set;}=true;
+    public bool PreferAdvancedHdr {get;set;}
+    // Explicit permission for one verified game build. Never inherited by a preset.
+    public string? AdvancedHdrBuild {get;set;}
     public bool? WindowsHdrOnLaunch {get;set;}
     public bool AutoActivate {get;set;}=true;
     public ToneSettings Tone {get;set;}=TonePresets.Natural;

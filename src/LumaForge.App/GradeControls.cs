@@ -6,8 +6,8 @@ namespace LumaForge.App;
 
 public partial class MainWindow {
     ProcessingPath sessionPath=ProcessingPath.ReconstructSdr;
-    bool NativeView=>engine!=null?sessionPath==ProcessingPath.CorrectHdr:
-        ProfilePolicy.ConfirmedHdr(ProfilePolicy.Classify(WorkingProfile));
+    bool NativeView=>advancedSession.Pid!=0||(engine!=null?sessionPath==ProcessingPath.CorrectHdr:
+        ProfilePolicy.ConfirmedHdr(ProfilePolicy.Classify(WorkingProfile)));
     DisplayTarget PanelTarget=>Preferences.DisplayTargets.GetValueOrDefault(DisplayKey)??new();
     double PanelLimit=>display==null?0:PanelTarget.Limit(display.IsHdrActive,display.HdrPeakNits,display.HdrMaxFullFrameNits);
 
@@ -38,6 +38,7 @@ public partial class MainWindow {
         &&activeProfile is {Mode:ConversionMode.GammaOnly,Source:SourceStatus.ConfirmedSdr}&&!videoRisk&&!nativeGame
         ?RequestedColor:default;
     void SendTone(ToneSettings tone){
+        if(advancedSession.Pid!=0){PublishAdvanced(tone);return;}
         double full=PanelTarget.UseReported&&display?.IsHdrActive==true&&display.HdrMaxFullFrameNits<=PanelLimit?display.HdrMaxFullFrameNits:0;
         engine?.Update(tone,renderSourceWhite,sessionPath,patternMode?0:PanelLimit,ProfilePolicy.Classify(activeProfile),PanelGamut(),full,WindowColor);
     }
@@ -52,6 +53,7 @@ public partial class MainWindow {
     void LoadGrade(ToneSettings tone){
         Grade.IsChecked=tone.Correction;
         AdaptScene.IsChecked=tone.Adaptive;
+        Spatial.IsChecked=tone.SpatialHighlights;
         sliders["HDR intensity"].Value=tone.Intensity;
         sliders["Gamut expansion"].Value=tone.GamutExpansion;
         sliders["Correction strength"].Value=tone.Strength;

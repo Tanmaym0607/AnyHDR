@@ -27,7 +27,7 @@ public sealed partial class GpuPipeline {
     DisplayGamut panelGamut;
     double panelFullFrame;
     int lastPattern;
-    bool lastLinear,lastExport;
+    bool lastLinear,lastExport,lastDisplayExport;
     long sceneTime,deviceLuid;
     ID3D11ComputeShader? analyzer;
     ID3D11Texture2D? history,master;
@@ -61,8 +61,9 @@ public sealed partial class GpuPipeline {
         }
         parametersDirty=true;
     }
-    void SetParameters(int pattern,bool linear,bool export,bool analyze){
-        if(!parametersDirty&&!analyze&&lastLinear==linear&&lastPattern==pattern&&lastExport==export)return;
+    void SetParameters(int pattern,bool linear,bool export,bool analyze,bool displayExport=false){
+        if(!parametersDirty&&!analyze&&lastLinear==linear&&lastPattern==pattern&&lastExport==export&&lastDisplayExport==displayExport)return;
+        lastDisplayExport=displayExport;
         var s=settings;
         float historyWeight=0;
         if(analyze){
@@ -80,11 +81,12 @@ public sealed partial class GpuPipeline {
             D=new((float)sourceWhite,linear?1:0,pattern,Route==ProcessingPath.CorrectHdr?1:0),
             E=new((float)s.Intensity,(float)s.GamutExpansion,s.Correction?(float)s.Strength:0,(float)s.FloorNits),
             F=new((float)s.HighlightDesaturation,(float)s.HdrReference,UseScene&&pattern==0?1:0,historyWeight),
-            G=new(export?0:(float)displayLimit,!export&&hdr10?1:0,(float)panelFullFrame,panelGamut!=default?1:0),
+            G=new(export?0:(float)displayLimit,!export&&!displayExport&&hdr10?1:0,(float)panelFullFrame,panelGamut!=default?1:0),
             R=new(panelGamut.Red,!export&&linear&&Tracking?(float)correction.Gain(tracker.State):0),
             Green=new(panelGamut.Green,(float)tracker.State.Floor),
             Blue=new(panelGamut.Blue,scoped?(float)correction.ReferenceGamma:0),
-            Window=new(scoped&&correction.Colors==SdrGamut.P3?1:0,headroom,Tracking?Math.Min(1,correction.Strength/30f):1,0)
+            Window=new(scoped&&correction.Colors==SdrGamut.P3?1:0,headroom,Tracking?Math.Min(1,correction.Strength/30f):1,
+                s.SpatialHighlights&&linear&&pattern==0&&Route==ProcessingPath.ReconstructSdr?1:0)
         };
         context.UpdateSubresource(in p,constants);
         parametersDirty=false;lastLinear=linear;lastPattern=pattern;lastExport=export;

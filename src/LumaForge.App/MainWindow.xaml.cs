@@ -104,7 +104,7 @@ public partial class MainWindow:Window
     void AddGammaButton(Panel panel,double value,bool isDesktop){var b=new Button{Tag=value,Content=value==-1?"Bypass":value==0?(isDesktop?"Windows default":"sRGB"):value.ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)};b.Click+=(_,_)=>{try{if(isDesktop){SelectDesktop(value);}else{gamma=value;initializing=true;GammaSlider.Value=value<=0?2.3:value;initializing=false;ApplyTone();}}catch(Exception ex){Report(ex);}};panel.Children.Add(b);}
     void AddSlider(string name,double min,double max,double step,Panel panel){var text=new TextBlock{Margin=new(0,4,12,2)};var slider=new Slider{Minimum=min,Maximum=max,TickFrequency=step,SmallChange=step,LargeChange=step*5,IsMoveToPointEnabled=true,IsSnapToTickEnabled=true,Margin=new(0,4,24,8)};labels[name]=text;sliders[name]=slider;slider.ValueChanged+=ToneChanged;var row=new DockPanel();var number=new System.Windows.Controls.TextBox{Width=84};var reset=new Button{Content="⟲",Padding=new(7,2,7,2),ToolTip="Restore factory "+name.ToLowerInvariant()};reset.Click+=(_,_)=>slider.Value=FactoryValue(name);DockPanel.SetDock(reset,Dock.Right);row.Children.Add(reset);DockPanel.SetDock(number,Dock.Right);row.Children.Add(number);row.Children.Add(text);numbers[name]=number;BindNumber(number,slider);panel.Children.Add(row);panel.Children.Add(slider);}
     ToneSettings CurrentTone()=>new(){Gamma=gamma,PaperWhite=sliders["Paper white"].Value,PeakNits=sliders["Peak nits"].Value,Expansion=sliders["Highlight expansion"].Value,Threshold=sliders["Highlight threshold"].Value,RollOff=sliders["Highlight roll-off"].Value,Midtone=sliders["Midtone brightness"].Value,Shadow=sliders["Shadow detail"].Value,Contrast=sliders["Contrast"].Value,Saturation=sliders["Saturation"].Value,BlackLift=sliders["Black lift (nits)"].Value,Intensity=sliders["HDR intensity"].Value,GamutExpansion=sliders["Gamut expansion"].Value,
-        Correction=Grade.IsChecked==true,Adaptive=AdaptScene.IsChecked==true,Strength=sliders["Correction strength"].Value,
+        Correction=Grade.IsChecked==true,Adaptive=AdaptScene.IsChecked==true,SpatialHighlights=Spatial.IsChecked==true,Strength=sliders["Correction strength"].Value,
         FloorNits=sliders["Black floor (nits)"].Value,HighlightDesaturation=sliders["Highlight desaturation"].Value,
         HdrReference=sliders["HDR input white"].Value,Comparison=Compare.SelectedItem is Comparison mode?mode:Comparison.FullHdr};
     void SetTone(ToneSettings tone){bool was=initializing;initializing=true;gamma=tone.Gamma;GammaSlider.Value=gamma<=0?2.3:gamma;sliders["Paper white"].Value=tone.PaperWhite;sliders["Peak nits"].Value=tone.PeakNits;sliders["Highlight expansion"].Value=tone.Expansion;sliders["Highlight threshold"].Value=tone.Threshold;sliders["Highlight roll-off"].Value=tone.RollOff;sliders["Midtone brightness"].Value=tone.Midtone;sliders["Shadow detail"].Value=tone.Shadow;sliders["Contrast"].Value=tone.Contrast;sliders["Saturation"].Value=tone.Saturation;sliders["Black lift (nits)"].Value=tone.BlackLift;LoadGrade(tone);Compare.SelectedItem=tone.Comparison;initializing=was;UpdateLabels();DrawGraph();}
@@ -114,20 +114,29 @@ public partial class MainWindow:Window
         SyncLook(tone);
         initializing=previous;
         bool full=tone.Comparison==Comparison.FullHdr,original=tone.Comparison==Comparison.Original;
+        bool advanced=advancedSession.Pid!=0;
         bool native=NativeView;
-        Grade.IsEnabled=full;AdaptScene.IsEnabled=full&&!native;
-        GradeHint.Text=native?"Existing HDR · input white is the original diffuse white in nits. Gamma and SDR expansion are bypassed.":
+        CurveCanvas.Visibility=advanced?Visibility.Collapsed:Visibility.Visible;
+        Grade.IsEnabled=full&&!advanced;Spatial.IsEnabled=AdaptScene.IsEnabled=full&&!native;
+        Spatial.Visibility=AdaptScene.Visibility=native?Visibility.Collapsed:Visibility.Visible;
+        GradeHint.Text=advanced?"Advanced HDR uses the game’s own grading. Paper white and peak select the closest supported output.":native?"Existing HDR · input white is the original diffuse white in nits. Gamma and SDR expansion are bypassed.":
             "SDR · HDR intensity scales added highlights. Black floor reduces raised blacks. Highlight desaturation controls color near peak.";
-        foreach(var pair in labels){pair.Value.Text=$"{pair.Key}  {sliders[pair.Key].Value:0.##}";bool enabled=ParameterActive(pair.Key,tone,native);numbers[pair.Key].IsEnabled=enabled;numbers[pair.Key].Text=sliders[pair.Key].Value.ToString("0.00");pair.Value.Text=pair.Key;sliders[pair.Key].IsEnabled=enabled;pair.Value.Opacity=enabled?1:.45;sliders[pair.Key].ToolTip=enabled?$"{pair.Key}: {sliders[pair.Key].Value:0.##}":"Bypassed in the selected comparison mode";}
+        foreach(var pair in labels){pair.Value.Text=$"{pair.Key}  {sliders[pair.Key].Value:0.##}";bool enabled=advanced?full&&pair.Key is "Paper white" or "Peak nits":ParameterActive(pair.Key,tone,native);numbers[pair.Key].IsEnabled=enabled;numbers[pair.Key].Text=sliders[pair.Key].Value.ToString("0.00");pair.Value.Text=pair.Key;sliders[pair.Key].IsEnabled=enabled;pair.Value.Opacity=enabled?1:.45;sliders[pair.Key].ToolTip=enabled?$"{pair.Key}: {sliders[pair.Key].Value:0.##}":"Bypassed in the selected comparison mode";}
         GameNumber.IsEnabled=!original&&!native;GameNumber.Text=gamma<0?"Bypass":gamma==0?"sRGB":gamma.ToString("0.00");GammaValue.Text=gamma<0?"Windows default":gamma==0?"sRGB (piecewise)":$"Gamma {gamma:0.00}";GammaSlider.IsEnabled=!original&&!native;GammaButtons.IsEnabled=!original&&!native;
         foreach(Button b in GammaButtons.Children){bool selected=b.Tag is double g&&Math.Abs(g-gamma)<.001;b.Background=new SolidColorBrush(selected?Color.FromRgb(52,104,112):Color.FromRgb(33,58,66));b.FontWeight=selected?FontWeights.Bold:FontWeights.Normal;}
         if(native){
+            if(advanced){
+                TuningStatus.Text="Advanced HDR · choose Original to suspend scene conversion";
+                CurveCaption.Text="160 or 200 nit white · 450, 600 or 1,000 nit peak";
+                return;
+            }
             TuningStatus.Text=tone.Correction&&full&&tone.Strength>0?"HDR correction · linear scRGB input":"Original HDR · correction bypassed";
             CurveCaption.Text=$"Input and output 0–{1.5*tone.PeakNits:0} nits · cyan is unchanged · gold shows the corrected master";
             return;
         }
         double middle=ToneMapping.Map(new System.Numerics.Vector3(.5f),tone,false,renderSourceWhite).X*80;
         CurveCaption.Text=$"Cyan: gamma response (0–1) · gold: master before scene and display limits (0–{Math.Max(tone.PeakNits,renderSourceWhite):0} nits) · input: encoded SDR 0–1 · 50% gray: {middle:0.0} nits";
+        if(full&&tone.SpatialHighlights)CurveCaption.Text=$"Gold shows the isolated highlight limit before scene and display adjustment. Broad white stays near {tone.PaperWhite:0} nits.";
         TuningStatus.Text=original?"Original SDR comparison: gamma and HDR tuning are bypassed.":full?"Full HDR tuning · changes apply live; return to the game to view them.":"Gamma-only comparison: highlight, contrast and color tuning are bypassed.";
     }
     void ToneChanged(object sender,RoutedPropertyChangedEventArgs<double> e){if(initializing)return;if(ReferenceEquals(sender,GammaSlider))gamma=GammaSlider.Value;try{ApplyTone();}catch(Exception ex){Report(ex);}}
@@ -139,7 +148,9 @@ public partial class MainWindow:Window
     void DrawGraph(){if(CurveCanvas==null||sliders.Count<16)return;double w=CurveCanvas.ActualWidth,h=CurveCanvas.ActualHeight;if(w<=0)return;CurveCanvas.Children.Clear();var tone=CurrentTone();
         for(int i=1;i<4;i++)CurveCanvas.Children.Add(new Line{X1=0,Y1=h*i/4,X2=w,Y2=h*i/4,Stroke=new SolidColorBrush(Color.FromRgb(35,51,60)),StrokeThickness=1});
         var response=new Polyline{Stroke=new SolidColorBrush(Color.FromRgb(146,227,234)),StrokeThickness=2};var mapped=new Polyline{Stroke=new SolidColorBrush(Color.FromRgb(244,192,112)),StrokeThickness=2};
-        bool native=NativeView;
+        bool advanced=advancedSession.Pid!=0;
+        bool native=NativeView||advanced;
+        CurveCanvas.Visibility=advanced?Visibility.Collapsed:Visibility.Visible;
         for(int i=0;i<=256;i++){double x=i/256.0;
             if(native){
                 double input=x*tone.PeakNits*1.5;
@@ -148,7 +159,7 @@ public partial class MainWindow:Window
                 mapped.Points.Add(new(x*w,h*(1-output/(1.5*tone.PeakNits))));
                 continue;
             }
-            response.Points.Add(new(x*w,h*(1-ToneMapping.Response(x,tone.Comparison==Comparison.Original?0:gamma))));double n=ToneMapping.Map(new System.Numerics.Vector3((float)x),tone,false,renderSourceWhite).X*80;mapped.Points.Add(new(x*w,h*(1-n/Math.Max(tone.PeakNits,renderSourceWhite))));}
+            response.Points.Add(new(x*w,h*(1-ToneMapping.Response(x,tone.Comparison==Comparison.Original?0:gamma))));double n=ToneMapping.Map(new System.Numerics.Vector3((float)x),tone,false,renderSourceWhite,spatialWeight:1).X*80;mapped.Points.Add(new(x*w,h*(1-n/Math.Max(tone.PeakNits,renderSourceWhite))));}
         CurveCanvas.Children.Add(response);CurveCanvas.Children.Add(mapped);
     }
     void Save(){if(smokeMode||initializing||closing||settingsReadFailed)return;saveTone.Stop();SettingsStore.Write(settingsPath,Preferences);}
@@ -164,7 +175,7 @@ public partial class MainWindow:Window
     void RefreshApps(object sender,RoutedEventArgs e)=>RefreshRunning(EnumerateApps());
     void RefreshRunning(List<RunningApp> apps){
         UpdateLibraryRows(apps);
-        if(RunningApps.IsDropDownOpen||engine!=null)return;
+        if(RunningApps.IsDropDownOpen||engine!=null||advancedSession.Pid!=0)return;
         var selected=RunningApps.SelectedItem as RunningApp;
         var choices=apps.Where(a=>ProfilePolicy.Eligible(a.ProcessName)||Preferences.Profiles.Any(p=>Matches(p,a))).OrderByDescending(a=>Preferences.Profiles.Any(p=>Matches(p,a))).ThenByDescending(a=>library.Any(g=>g.Includes(a.Path))).ToArray();
         if(choices.SequenceEqual(RunningApps.Items.Cast<RunningApp>()))return;
@@ -172,8 +183,11 @@ public partial class MainWindow:Window
     }
     IReadOnlyList<LibraryGame> library=[];
     void RunningAppChanged(object sender,SelectionChangedEventArgs e){
-        if(initializing||RunningApps.SelectedItem is not RunningApp app)return;
-        if(engine!=null&&targetWindow!=app.Handle){BlockSession();Stop();}
+        if(initializing)return;
+        RefreshEngineSummary();
+        if(RunningApps.SelectedItem is not RunningApp app)return;
+        if((engine!=null||advancedSession.Pid!=0)&&targetWindow!=app.Handle){BlockSession();Stop();}
+        if(advancedSession.Pid!=0)return;
         if(engine!=null)return;
         if(selectedTuningWindow==app.Handle)return;selectedTuningWindow=app.Handle;
         var profile=ProfilePolicy.Select(Preferences.Profiles,app.Path,app.ProcessName);
@@ -185,7 +199,7 @@ public partial class MainWindow:Window
     async Task WaitForHdr(){int epoch=generation;EnsureHdr();for(int i=0;i<30;i++){if(closing||paused||generation!=epoch)throw new OperationCanceledException();if(display!=null&&HdrDisplay.Active(display)){await Task.Delay(400);if(closing||paused||epoch!=generation)throw new OperationCanceledException();if(display!=null&&HdrDisplay.Active(display)){pendingHdrUntil=default;lastHdrObserved=true;return;}}await Task.Delay(100);}throw new IOException("HDR transition did not complete");}
     async void StartConversion(object sender,RoutedEventArgs e){
         try{
-            if(engine!=null){StopClicked(sender,e);return;}
+            if(engine!=null||advancedSession.Pid!=0){StopClicked(sender,e);return;}
             if(paused){Status.Text="Emergency pause is active. Choose Resume automation in Settings.";return;}
             if(CrashRecovery.Interrupted){Status.Text="Recover interrupted display changes in Settings first.";return;}
             int epoch=generation;
@@ -210,7 +224,15 @@ public partial class MainWindow:Window
             if(ProfilePolicy.IsMediaProcess(app.ProcessName))throw new InvalidOperationException("Browser and media-player windows are excluded from game conversion to preserve native HDR video");
             if(PresentationWindow.MonitorFromWindow(app.Handle,2)!=display.HMonitor)throw new InvalidOperationException("Select the display containing the game before conversion");
             if(Preferences.Profiles.Any(p=>!string.IsNullOrWhiteSpace(p.Launcher)&&(p.Launcher.Equals(app.Path,StringComparison.OrdinalIgnoreCase)||p.Launcher.Equals(app.ProcessName+".exe",StringComparison.OrdinalIgnoreCase)))){Status.Text="Waiting for the game window after launcher handoff.";return;}
-            var path=ProfilePolicy.Resolve(profile,useCurrentTone);
+            var info=inspector.Check(app.Path,true);
+            var path=info.Capture(profile,useCurrentTone);
+            if(info.Requested(profile)){
+                StartAdvanced(app,profile!);return;
+            }
+            if(path==ProcessingPath.Bypass&&info.ProtectHdr){
+                Status.Text=info.ExternalHdr||info.SourceUnavailable?info.Reason:"Game HDR is configured. SDR conversion is blocked.";
+                RefreshEngineSummary();return;
+            }
             if(path==ProcessingPath.Bypass){
                 Status.Text=$"{profile?.Name} · {ProfilePolicy.Classify(profile)} · original game preserved. HDR correction requires a confirmed HDR source and enabled correction.";
                 State.Text="Bypassed · no capture";return;
@@ -224,7 +246,7 @@ public partial class MainWindow:Window
             }
             else{requests.Set("conversion",true,DateTimeOffset.UtcNow);await WaitForHdr();}
             if(revision!=sessionRevision||closing)return;
-            if(ProfilePolicy.Resolve(profile,useCurrentTone)!=path||!PresentationWindow.IsWindow(app.Handle)){
+            if(inspector.Check(app.Path,true).Capture(profile,useCurrentTone)!=path||!PresentationWindow.IsWindow(app.Handle)){
                 Stop();Status.Text="Game or source settings changed during HDR activation. Recheck the selected game.";return;
             }
             if(!smokeMode&&CameraInUse()){cameraActive=true;Stop();RestoreOwnedHdr();return;}
@@ -251,7 +273,7 @@ public partial class MainWindow:Window
     }
     async void StartPatterns(object sender,RoutedEventArgs e){if(busy)return;busy=true;try{Stop();int revision=sessionRevision;ConversionToggle.IsEnabled=false;PatternButton.IsEnabled=false;desktop.Restore();requests.Set("conversion",true,DateTimeOffset.UtcNow);await WaitForHdr();if(revision!=sessionRevision||closing)return;output=new PresentationWindow{Width=900,Height=600};if(display!=null)output.Location=new(display.MonitorBounds.Left+60,display.MonitorBounds.Top+60);output.ConfigureRecording(Preferences.ExternalCapture,Preferences.DesktopCaptureOnly);engine=new GpuPipeline(output.Handle,900,600,display==null?0:((long)display.AdapterLuid.HighPart<<32)|display.AdapterLuid.LowPart);renderSourceWhite=SourceWhite();SendTone(CurrentTone());patternMode=true;output.Show();ConversionToggle.Content="Stop HDR test patterns";ConversionCaption.Text="HDR test pattern session";Status.Text="HDR patterns · fixed patches in nits: 0, 1, 10, 80, 100, 200, 400, 600, 800, 1000, 1400, 2000. Use the registered emergency shortcut to close it.";}catch(Exception ex){Stop();RestoreOwnedHdr();Report(ex);}finally{busy=false;ConversionToggle.IsEnabled=true;PatternButton.IsEnabled=true;}}
     void StopClicked(object sender,RoutedEventArgs e){BlockSession();Stop();Status.Text="Original game presentation restored. Automatic processing paused for this game session.";}
-    void Stop(){DismissNotice();announced=false;diagnosticTick=lastPresentCount=0;presentRate="";ReleaseMenuShortcut();if(paused||closing||!IsActive)menuOpen=false;sessionRevision++;output?.Hide();engine?.Dispose();engine=null;sessionPath=ProcessingPath.ReconstructSdr;output?.Dispose();output=null;targetWindow=0;targetSession=0;activeProfile=null;patternMode=false;requests.Set("conversion",false,DateTimeOffset.UtcNow);State.Text="Original game · conversion off";ConversionToggle.Content="HDR";ConversionToggle.ToolTip="Turn SDR-to-HDR game conversion on";ConversionCaption.Text="Conversion off · original presentation. Windows HDR is managed separately.";}
+    void Stop(){bool wasAdvanced=advancedSession.Pid!=0;advancedSession.Stop();DismissNotice();announced=false;diagnosticTick=lastPresentCount=0;presentRate="";ReleaseMenuShortcut();if(paused||closing||!IsActive)menuOpen=false;sessionRevision++;output?.Hide();engine?.Dispose();engine=null;sessionPath=ProcessingPath.ReconstructSdr;output?.Dispose();output=null;targetWindow=0;targetSession=0;activeProfile=null;patternMode=false;if(wasAdvanced){UpdateLabels();DrawGraph();}requests.Set("conversion",false,DateTimeOffset.UtcNow);State.Text="Original game · conversion off";ConversionToggle.Content="HDR";ConversionToggle.ToolTip="Turn SDR-to-HDR game conversion on";ConversionCaption.Text="Conversion off · original presentation. Windows HDR is managed separately.";}
     public void FailSafe(){
         generation++;overrideUntil=default;videoCandidates.Clear();launcherSeen.Clear();handoffUntil=default;localOpen=false;localSession=null;localPlaying=false;videoSession++;powerPolicy=new();paused=manualSuppressed=true;requests.Clear();feeds.Clear();lastPlaying.Clear();
         Status.Text="Emergency pause · use Resume automation in Settings.";
@@ -261,13 +283,13 @@ public partial class MainWindow:Window
     }
     void Emergency(object sender,RoutedEventArgs e)=>FailSafe();
     void FastTick(object? sender,EventArgs e){
+        if(advancedSession.Pid!=0&&!paused&&!closing)advancedSession.KeepAlive();
         if(engine==null||output==null||topologyDirty&&!output.Visible)return;
         try{
-            if(engine.ExtendedRangeDetected&&sessionPath==ProcessingPath.ReconstructSdr&&
-                activeProfile?.Mode!=ConversionMode.ForceSdrToHdr){
+            if(engine.ExtendedRangeDetected&&sessionPath==ProcessingPath.ReconstructSdr){
                 BlockSession();
                 Stop();
-                Status.Text="Repeated brightness above SDR white. Processing paused for this session. Verify HDR settings before using an explicit SDR override.";
+                Status.Text="Repeated brightness above SDR white. Processing paused for this session. Check the game’s HDR mode and Windows SDR white before restarting.";
                 return;
             }
             if(engine.Error!=null||engine.TargetClosed||!patternMode&&!PresentationWindow.IsWindow(targetWindow)){string reason=engine.Error??"Target closed";Stop();Status.Text=reason;retryAfter=DateTime.UtcNow.AddSeconds(10);return;}
@@ -323,7 +345,7 @@ public partial class MainWindow:Window
                 cameraActive=CameraInUse();
                 if(wasCameraActive&&!cameraActive)Status.Text="Camera closed · normal HDR policy resumed";
                 if(cameraActive){
-                    if(engine!=null)Stop();
+                    if(engine!=null||advancedSession.Pid!=0)Stop();
                     desktop.Restore();
                     RestoreOwnedHdr();
                     Status.Text="Camera open · gamma and HDR processing paused";
@@ -344,7 +366,9 @@ public partial class MainWindow:Window
             if(closing||paused||generation!=epoch)return;
             var foreground=apps.FirstOrDefault(a=>a.Handle==PresentationWindow.GetForegroundWindow());
             var profile=foreground==null?null:ProfilePolicy.Select(Preferences.Profiles,foreground.Path,foreground.ProcessName);
-            string videoInfo=UpdateVideos(power);nativeGame=apps.Any(a=>ProfilePolicy.Select(Preferences.Profiles,a.Path,a.ProcessName)?.Mode==ConversionMode.NativeHdrPassthrough||ProfilePolicy.IsHdr(ProfilePolicy.Classify(ProfilePolicy.Select(Preferences.Profiles,a.Path,a.ProcessName))));
+            if(engine!=null&&!patternMode&&apps.FirstOrDefault(a=>a.Handle==targetWindow) is {} capturing
+                &&inspector.Check(capturing.Path).Capture(ProfileFor(capturing),true)!=sessionPath)Stop();
+            string videoInfo=UpdateVideos(power);nativeGame=apps.Any(a=>ProfileFor(a)!=null&&inspector.Check(a.Path).ProtectHdr||ProfilePolicy.Select(Preferences.Profiles,a.Path,a.ProcessName)?.Mode==ConversionMode.NativeHdrPassthrough||ProfilePolicy.IsHdr(ProfilePolicy.Classify(ProfilePolicy.Select(Preferences.Profiles,a.Path,a.ProcessName))));
             if(engine!=null&&foreground?.Handle==targetWindow&&
                 (profile?.Mode is ConversionMode.Disabled or ConversionMode.NativeHdrPassthrough||profile?.ConversionAllowed==false||
                  (sessionPath==ProcessingPath.CorrectHdr?!ProfilePolicy.ConfirmedHdr(ProfilePolicy.Classify(profile)):ProfilePolicy.IsHdr(ProfilePolicy.Classify(profile)))))Stop();
@@ -370,13 +394,15 @@ public partial class MainWindow:Window
             if(requests.Owners.Length>0&&!active&&CanRequestDisplay&&!CrashRecovery.Interrupted)EnsureHdr();else if(!wanted&&DateTime.UtcNow>=powerStableAt)RestoreOwnedHdr();
             active=HdrDisplay.Active(display);
             if(active)pendingHdrUntil=default;
-            if(engine!=null&&!active)Stop();
+            if((engine!=null||advancedSession.Pid!=0)&&!active)Stop();
             if(foreground!=null&&profile!=null&&!OnDisplay(foreground))
                 Status.Text="This game is on another monitor. Select its display in Game conversion.";
             if(!cameraActive)NotifyPassthrough(apps,foreground,profile,active);
-            startApp=PowerPolicy.Pauses(Preferences,power)?null:ChooseConversion(apps,foreground,active);
+            UpdateAdvanced(apps,foreground,active&&!PowerPolicy.Pauses(Preferences,power));
+            RefreshEngineCard();RefreshEngineSummary();
+            startApp=advancedSession.Pid!=0||PowerPolicy.Pauses(Preferences,power)?null:ChooseConversion(apps,foreground,active);
             if(startApp!=null)startProfile=ProfileFor(startApp);
-            else if(active&&engine==null&&profile is {AutoActivate:true,Mode:ConversionMode.Automatic,Source:SourceStatus.Unknown or SourceStatus.ProbableSdr})
+            else if(active&&engine==null&&advancedSession.Pid==0&&profile is {AutoActivate:true,Mode:ConversionMode.Automatic,Source:SourceStatus.Unknown or SourceStatus.ProbableSdr})
                 ConversionCaption.Text="Windows HDR on · source unconfirmed. In Profiles, confirm SDR or select SDR to HDR after checking the game.";
 
             if(engine!=null&&DisplayConfig.TryGetSdrWhiteLevelNits(display.DeviceName) is double white&&white>=40&&white<=1000){if(Math.Abs(white-renderSourceWhite)>.01){Log.Info($"Game SDR white changed from {renderSourceWhite} to {white}");renderSourceWhite=white;SendTone(CurrentTone());UpdateLabels();DrawGraph();}}
@@ -387,7 +413,7 @@ public partial class MainWindow:Window
             RefreshDisplayInfo();
             lastHdrObserved=HdrDisplay.Active(display);
             if(trayState!=null)trayState.Text=$"Windows HDR {(lastHdrObserved==true?"on":"off")} · {activeProfile?.Name??(engine==null?"idle":"manual conversion")}";
-        }catch(Exception ex){if(engine!=null)Stop();Report(ex);}finally{busy=false;}
+        }catch(Exception ex){if(engine!=null||advancedSession.Pid!=0)Stop();Report(ex);}finally{busy=false;}
         if(startApp!=null&&epoch==generation&&!paused&&PresentationWindow.IsWindow(startApp.Handle))await Start(startApp,startProfile,followDisplay:true);
     }
     static bool IsBrowser(string name)=>BrowserPolicy.Identify(name)!=null;
@@ -561,26 +587,27 @@ public partial class MainWindow:Window
         ProfileMode.IsEnabled=ProfileAuto.IsEnabled=ProfileWindowsHdr.IsEnabled=p!=null;
         ProfileAuto.IsChecked=p?.AutoActivate==true;
         ProfileWindowsHdr.IsChecked=ProfilePolicy.RequestsWindowsHdr(p,Preferences.SyncWindows);
-        RefreshGameSource(p);
-        if(p==null)return;if(Pages.SelectedItem==ProfilesPage&&engine==null){Preferences.SelectedGame=p.Executable;RunningApps.SelectedItem=RunningApps.Items.Cast<RunningApp>().FirstOrDefault(a=>Matches(p,a));Save();}Evidence.Text="";ProfileName.Text=p.Name;ProfileExe.Text=p.Executable;LauncherExe.Text=p.Launcher;ProfileAlternates.Text=string.Join(Environment.NewLine,p.AlternateExecutables);ProfileMode.SelectedItem=p.Mode;if(Pages.SelectedItem==ProfilesPage&&(engine==null||activeProfile==p))SetTone(p.Tone);if(engine!=null&&activeProfile==p){if(p.Mode==ConversionMode.GammaOnly)SetTone(p.Tone with{Comparison=Comparison.GammaOnly});SendTone(CurrentTone());}}
+        RefreshGameSource(p);RefreshEngineCard();
+        if(p==null)return;if(Pages.SelectedItem==ProfilesPage&&engine==null&&advancedSession.Pid==0){Preferences.SelectedGame=p.Executable;RunningApps.SelectedItem=RunningApps.Items.Cast<RunningApp>().FirstOrDefault(a=>Matches(p,a));Save();}Evidence.Text="";ProfileName.Text=p.Name;ProfileExe.Text=p.Executable;LauncherExe.Text=p.Launcher;ProfileAlternates.Text=string.Join(Environment.NewLine,p.AlternateExecutables);ProfileMode.SelectedItem=p.Mode;if(Pages.SelectedItem==ProfilesPage&&(engine==null&&advancedSession.Pid==0||activeProfile==p))SetTone(p.Tone);if(engine!=null&&activeProfile==p){if(p.Mode==ConversionMode.GammaOnly)SetTone(p.Tone with{Comparison=Comparison.GammaOnly});SendTone(CurrentTone());}}
     void SaveProfile(object sender,RoutedEventArgs e){if(RunningApps.SelectedItem is not RunningApp a)return;var existing=ProfilePolicy.Select(Preferences.Profiles,a.Path,a.ProcessName);if(existing!=null){existing.SavedTone=existing.Tone=CurrentTone();Save();Status.Text="Updated saved tuning.";return;}var p=new GameProfile{Name=a.ProcessName,Executable=GameLibrary.ProfilePath(a.Path),Mode=ConversionMode.ForceSdrToHdr,Tone=CurrentTone()};Preferences.Profiles.Add(p);if(targetWindow==a.Handle)activeProfile=p;RefreshProfileList();SelectProfile(p);Save();Status.Text="Game profile saved. Automatic activation follows the saved source setting.";}
     void NewProfile(object sender,RoutedEventArgs e){var d=new Microsoft.Win32.OpenFileDialog{Filter="Executable|*.exe",Multiselect=true};if(d.ShowDialog()!=true)return;foreach(string path in d.FileNames){if(ProfilePolicy.IsWallpaper(path))continue;string name=System.IO.Path.GetFileNameWithoutExtension(path);if(ProfilePolicy.Select(Preferences.Profiles,path,name)==null)Preferences.Profiles.Add(new(){Name=name,Executable=GameLibrary.ProfilePath(path),Tone=CurrentTone()});}RefreshProfileList();Save();RefreshApps(this,new());Status.Text="Profile saved. Launch the game and select its running window.";}
     void DesktopCustomChanged(object sender,RoutedPropertyChangedEventArgs<double> e){if(initializing)return;try{SelectCustom(Math.Round(DesktopCustom.Value,2));}catch(Exception ex){Report(ex);}}
-    void UpdateProfile(object sender,RoutedEventArgs e){try{if(SelectedProfile is not GameProfile p)return;if(string.IsNullOrWhiteSpace(ProfileExe.Text)||!ProfileExe.Text.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Enter an executable path or .exe filename");p.Name=ProfileName.Text.Trim();p.Executable=ProfileExe.Text.Trim();p.Launcher=LauncherExe.Text.Trim();p.AlternateExecutables=ProfileAlternates.Text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();var mode=(ConversionMode)ProfileMode.SelectedItem;
-        p.Source=EditedGameSource(p.Source);p.Mode=mode;p.AutoActivate=ProfileAuto.IsChecked==true;if(engine==null||activeProfile==p)p.SavedTone=p.Tone=CurrentTone();
+    void UpdateProfile(object sender,RoutedEventArgs e){try{if(SelectedProfile is not GameProfile p)return;if(string.IsNullOrWhiteSpace(ProfileExe.Text)||!ProfileExe.Text.EndsWith(".exe",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Enter an executable path or .exe filename");if(!p.Executable.Equals(ProfileExe.Text.Trim(),StringComparison.OrdinalIgnoreCase)){p.AdvancedHdrBuild=null;p.PreferAdvancedHdr=false;}
+        p.Name=ProfileName.Text.Trim();p.Executable=ProfileExe.Text.Trim();p.Launcher=LauncherExe.Text.Trim();p.AlternateExecutables=ProfileAlternates.Text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).ToList();var mode=(ConversionMode)ProfileMode.SelectedItem;
+        p.Source=EditedGameSource(p.Source);p.Mode=mode;p.AutoActivate=ProfileAuto.IsChecked==true;if(engine==null&&advancedSession.Pid==0||activeProfile==p)p.SavedTone=p.Tone=CurrentTone();
         p.Tone=p.Tone with{Comparison=mode==ConversionMode.GammaOnly?Comparison.GammaOnly:Comparison.FullHdr};
         p.SavedTone=p.Tone;
-        if(activeProfile==p&&ProfilePolicy.Resolve(p)!=sessionPath)Stop();
-        if(engine==null||activeProfile==p){
+        if(activeProfile==p&&(advancedSession.Pid!=0?!ProfileEvidence(p).Requested(p):ProfileEvidence(p).Capture(p)!=sessionPath))Stop();
+        if(engine==null&&advancedSession.Pid==0||activeProfile==p){
             SetTone(p.Mode==ConversionMode.GammaOnly?p.Tone with{Comparison=Comparison.GammaOnly}:p.Tone);
             SendTone(CurrentTone());
         }
         RefreshProfileList();Save();if(!smokeMode)_=Tick();
         Status.Text=p.Mode==ConversionMode.NativeHdrCorrection&&!ProfilePolicy.ConfirmedHdr(p.Source)?
-            "Saved. Confirm an HDR source before using native correction.":$"Profile saved · {p.Source} · {ProfilePolicy.Resolve(p)}";}catch(Exception ex){Report(ex);}}
-    void DuplicateProfile(object sender,RoutedEventArgs e){if(SelectedProfile is not GameProfile p)return;Preferences.Profiles.Add(p with{Name=p.Name+" copy",AutoActivate=false,AlternateExecutables=p.AlternateExecutables.ToList()});RefreshProfileList();Save();}
+            "Saved. Confirm an HDR source before using native correction.":$"Profile saved · {EngineTitle.Text}";}catch(Exception ex){Report(ex);}}
+    void DuplicateProfile(object sender,RoutedEventArgs e){if(SelectedProfile is not GameProfile p)return;Preferences.Profiles.Add(p with{Name=p.Name+" copy",AdvancedHdrBuild=null,PreferAdvancedHdr=false,AutoActivate=false,AlternateExecutables=p.AlternateExecutables.ToList()});RefreshProfileList();Save();}
     void DeleteProfile(object sender,RoutedEventArgs e){if(SelectedProfile is not GameProfile p)return;if(activeProfile==p)Stop();Preferences.Profiles.Remove(p);RefreshProfileList();Save();}
-    void ImportProfiles(object sender,RoutedEventArgs e){try{var d=new Microsoft.Win32.OpenFileDialog{Filter="LumaForge settings|*.json"};if(d.ShowDialog()!=true)return;var imported=SettingsStore.Read(d.FileName);foreach(var p in imported.Profiles){p.AutoActivate=false;if(!Preferences.Profiles.Any(old=>old.Executable.Equals(p.Executable,StringComparison.OrdinalIgnoreCase)&&old.Mode==p.Mode&&old.Name==p.Name))Preferences.Profiles.Add(p);}RefreshProfileList();Save();}catch(Exception ex){Report(ex);}}
+    void ImportProfiles(object sender,RoutedEventArgs e){try{var d=new Microsoft.Win32.OpenFileDialog{Filter="LumaForge settings|*.json"};if(d.ShowDialog()!=true)return;var imported=SettingsStore.Read(d.FileName);foreach(var p in imported.Profiles){p.AdvancedHdrBuild=null;p.PreferAdvancedHdr=false;p.AutoActivate=false;if(!Preferences.Profiles.Any(old=>old.Executable.Equals(p.Executable,StringComparison.OrdinalIgnoreCase)&&old.Mode==p.Mode&&old.Name==p.Name))Preferences.Profiles.Add(p);}RefreshProfileList();Save();}catch(Exception ex){Report(ex);}}
     void ExportProfiles(object sender,RoutedEventArgs e){try{var d=new Microsoft.Win32.SaveFileDialog{Filter="JSON|*.json",FileName="LumaForge-profiles.json"};if(d.ShowDialog()==true)SettingsStore.Write(d.FileName,new(){Profiles=Preferences.Profiles});}catch(Exception ex){Report(ex);}}
     void ImportLegacy(object sender,RoutedEventArgs e){try{
         string path=System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Windows HDR Manager","settings.json");

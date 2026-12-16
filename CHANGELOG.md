@@ -1,3 +1,25 @@
+# AnyHDR 1.1.0
+
+### Better control over bright highlights
+
+- Choose **Reference HDR** in Game conversion to keep shadows and midtones close to SDR. Small reflections can shine while large white areas stay closer to paper white. You can also turn on **Reserve peak brightness for small highlights** in your own preset.
+- Existing custom presets keep their settings. Detail already lost to clipping in the original SDR image cannot be recovered.
+
+### Per-game rendering
+
+- **Profiles → Use Advanced HDR when available** saves your preference after a warning. Game conversion shows the active renderer and explains when Advanced HDR is inactive. Unsupported games keep their existing processing mode.
+- **Cyberpunk 2077** has an optional scene rendering add-on for the supported Steam 2.51 build with HDR10 PQ and ReShade 6.8.0.2155. It requires a separate installation. [Read the compatibility and setup guide](https://github.com/Tanmaym0607/AnyHDR/blob/v1.1.0/docs/CYBERPUNK.md).
+- GTA V Story Mode profiles offer external SDR conversion or native HDR correction. AnyHDR cannot distinguish Story Mode from GTA Online. Protected games cannot activate in-game processing.
+- AnyHDR skips conversion when it detects a local RenoDX add-on and pauses SDR expansion if it repeatedly sees brightness above SDR white, including in forced SDR mode.
+
+### Frame export
+
+Frame export now includes three linear EXR files showing the source, processed image and result after display limiting. Use them to see where detail changes before Windows presents the image.
+
+### Updating
+
+Installed copies with automatic updates enabled can download 1.1.0 in the background. Exit AnyHDR from the tray to apply a staged update. For a manual installation, download **AnyHDR-win-Setup.exe**. The Windows binaries are unsigned.
+
 # AnyHDR 1.0.3
 
 - Pause desktop gamma, game conversion and automatic HDR requests during detected camera use. Windows Camera and webcam activity reported by Windows are supported on a best-effort basis.

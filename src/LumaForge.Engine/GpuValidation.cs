@@ -27,6 +27,13 @@ public sealed partial class GpuPipeline
             new(0,.00001f,0),new(.5f,.25f,.125f),new(6,0,2),new(1,1.5f,0),new(.56f,.32f,.2f)]).ToArray();
         int count=0;double worst=0;
         void Require(bool ok,string name){if(!ok)throw new InvalidDataException(name);}
+        // The 32x32 analysis grid samples the same row 32 times on a 1D fixture.
+        var avg=Enumerable.Range(0,32).Average(x=>{
+            var c=ramp[(x*2+1)*ramp.Length/64];
+            return Math.Clamp(Vector3.Dot(new((float)(Half)c.X,(float)(Half)c.Y,(float)(Half)c.Z),HdrColor.Y)/2.5,0,1);
+        });
+        double u=Math.Clamp((avg-.15)/.6,0,1);
+        double rampGain=1-.65*u*u*(3-2*u);
         foreach(var route in new[]{ProcessingPath.ReconstructSdr,ProcessingPath.CorrectHdr}){
             foreach(var preset in TonePresets.Choices.Values)
             foreach(var tone in new[]{preset,preset with{Correction=true,Strength=.6,FloorNits=.18,GamutExpansion=.4,Intensity=.65},
@@ -34,7 +41,7 @@ public sealed partial class GpuPipeline
                 var output=g.TestPixels(ramp,tone,true,route);
                 for(int i=0;i<ramp.Length;i++){
                     var c=ramp[i];var q=new Vector3((float)(Half)c.X,(float)(Half)c.Y,(float)(Half)c.Z);
-                    var expected=ToneMapping.Map(q,tone,true,200,route==ProcessingPath.CorrectHdr);
+                    var expected=ToneMapping.Map(q,tone,true,200,route==ProcessingPath.CorrectHdr,rampGain);
                     var delta=Vector3.Abs(expected-output[i])*80;
                     double d=Math.Max(delta.X,Math.Max(delta.Y,delta.Z));
                     Require(double.IsFinite(d)&&d<=Math.Max(2,expected.Length()*.08),$"{route} pixel {i}: {output[i]} expected {expected}");
@@ -59,6 +66,7 @@ public sealed partial class GpuPipeline
             Require(g.Correction==default&&g.ReadTestPixels().SequenceEqual(before),"Unsafe shadow correction");
         }
         string colorTests=g.ValidateColor();
+        g.ValidateReference();
         var adaptive=new ToneSettings{Adaptive=true};
         var bright=Enumerable.Repeat(new Vector3(2.5f),256).ToArray();
         var result=g.TestPixels(bright,adaptive,true);
@@ -75,7 +83,8 @@ public sealed partial class GpuPipeline
         g.SetSink(probe);
         var trimmed=g.TestPixels(bright,new(),true,limit:250);
         Require(probe.Frames==1&&trimmed[0].X*80<250,"Display trim or frame callback");
-        Require(g.Snapshot().Converted[0]==(Half)(370f/80),"Display trim contaminated export");
+        var snapshot=g.Snapshot();
+        Require(snapshot.Converted[0]==(Half)(370f/80)&&snapshot.Display[0]==(Half)trimmed[0].X,"Display trim and master export disagree");
         g.Update(new(),200,limit:250,gamut:new DisplayGamut(Vector3.UnitX,Vector3.UnitY,Vector3.UnitZ),fullFrame:150);
         Require(g.ReadTestPixels()[0].X<trimmed[0].X,"Full-frame limit not applied");
         g.hdr10=true;g.parametersDirty=true;
@@ -88,6 +97,32 @@ public sealed partial class GpuPipeline
         return $"PASS {count} HDR pixel checks, largest absolute difference {worst:F4} nits. Adaptive fields, sink resize and failure isolation, PQ math, display trim and linear export passed. "+colorTests;
     }
 
+    void ValidateReference(){
+        const int size=64;
+        Resize(size,size);
+        var data=new Half[size*size*4];
+        void Pixel(int x,int y,float l){
+            int i=(y*size+x)*4;
+            data[i]=data[i+1]=data[i+2]=(Half)(l*2.5f);data[i+3]=(Half)1;
+        }
+        for(int y=0;y<size;y++)for(int x=0;x<20;x++)Pixel(x,y,1);
+        Pixel(32,32,1);
+        Pixel(48,32,1);Pixel(50,32,1);
+        for(int y=0;y<17;y++)Pixel(60,y,(float)ToneMapping.Decode(y/255d));
+        hasSource=false;Update(TonePresets.Reference with{Adaptive=false},200);
+        context.UpdateSubresource(data,copy!,0,size*8);
+        hasSource=cachedLinear=true;Draw(0,true);
+        var chart=ReadTestPixels();
+        void Assert(int x,int y,double expected){
+            if(Math.Abs(chart[y*size+x].X*80-expected)>.3)throw new InvalidDataException($"Reference HDR at {x},{y}");
+        }
+        Assert(0,0,160);Assert(19,25,160);Assert(20,25,0);Assert(32,32,450);
+        Assert(48,32,160+290*ToneMapping.HighlightWeight(1,1,0));
+        for(int y=1;y<=16;y++)if(chart[y*size+60].X<=chart[(y-1)*size+60].X)
+            throw new InvalidDataException("Reference HDR crushed a near-black step");
+        Update(TonePresets.Reference with{Adaptive=false,SpatialHighlights=false},200);
+        if(ReadTestPixels()[0].X*80<449)throw new InvalidDataException("Spatial toggle did not redraw");
+    }
     string ValidateColor(){
         static void Check(bool ok,string name){if(!ok)throw new InvalidDataException(name);}
         var neutral=new ToneSettings{Comparison=Comparison.GammaOnly};
@@ -178,7 +213,7 @@ public sealed partial class GpuPipeline
         using var first=g.device.CreateQuery(new QueryDescription(QueryType.Timestamp));
         using var last=g.device.CreateQuery(new QueryDescription(QueryType.Timestamp));
         var current=g.naturalPs;
-        var lines=new List<string>{g.Adapter+" | offscreen GPU ms per frame, median of 5 batches × 16 draws | "+(colorBench?"SDR neutral, Match Windows SDR, Adaptive steady, Adaptive + forced probe every draw":"baseline, Natural, adaptive + correction, native correction")};
+        var lines=new List<string>{g.Adapter+" | offscreen GPU ms per frame, median of 5 batches × 16 draws | "+(colorBench?"SDR neutral, Match Windows SDR, Adaptive steady, Adaptive + forced probe every draw":"baseline, Natural, adaptive + correction, native correction, Reference HDR")};
         T Wait<T>(ID3D11Query query) where T:unmanaged{
             var timer=Stopwatch.StartNew();
             while(timer.ElapsedMilliseconds<5000){
@@ -196,9 +231,10 @@ public sealed partial class GpuPipeline
                 data[4*i+2]=(Half)(2.5f*(i%127)/127);data[4*i+3]=(Half)1;
             }
             context.UpdateSubresource(data,g.copy!,0,(uint)(w*8));
-            var samples=Enumerable.Range(0,4).Select(_=>new List<double>()).ToArray();
-            for(int run=-1;run<5;run++)for(int j=0;j<4;j++){
-                int mode=(j+run+1)%4;
+            int modes=colorBench?4:5;
+            var samples=Enumerable.Range(0,modes).Select(_=>new List<double>()).ToArray();
+            for(int run=-1;run<5;run++)for(int j=0;j<modes;j++){
+                int mode=(j+run+1)%modes;
                 try{
                     if(colorBench){
                         g.Update(new(){Comparison=Comparison.GammaOnly},200,evidence:SourceStatus.ConfirmedSdr,
@@ -208,7 +244,7 @@ public sealed partial class GpuPipeline
                     }else{
                         g.naturalPs=mode==0?baseline!:current;
                         context.PSSetSampler(0,mode==0?sampler:null!);
-                        g.Update(new(){Adaptive=mode==2,Correction=mode>=2},200,mode==3?ProcessingPath.CorrectHdr:ProcessingPath.ReconstructSdr);
+                        g.Update(mode==4?TonePresets.Reference:new(){Adaptive=mode==2,Correction=mode>=2},200,mode==3?ProcessingPath.CorrectHdr:ProcessingPath.ReconstructSdr);
                     }
                     g.Draw(0,true);
                     void Dispatch(){
