@@ -485,7 +485,7 @@ public partial class MainWindow:Window
             if(localOpen&&video){videoHeld=false;ObservePlayback(true,DateTimeOffset.UtcNow,WantsLocal(ReadVideoPower()));}
             bool request=CanRequestDisplay&&!videoHeld&&WantsLocal(ReadVideoPower());
             requests.Set("local-video",request,DateTimeOffset.UtcNow);
-            if(video&&localPlaying){videoRisk=true;videoPlaying=true;adaptiveVideoRisk=true;ApplyDesktop();}
+            if(video&&localPlaying){videoRisk=true;ObserveGammaPlayback(true,Environment.TickCount64);adaptiveVideoRisk=true;ApplyDesktop();}
             if(request){
                 desktop.Restore();
                 await WaitForHdr();

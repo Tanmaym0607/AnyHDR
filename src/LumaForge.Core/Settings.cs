@@ -28,7 +28,7 @@ public sealed record DisplayTarget(bool UseReported=false,double Peak=0,bool Pre
 }
 public enum DesktopMode { Preset, Custom, Adaptive }
 public sealed record DesktopCurves(DesktopMode Mode=DesktopMode.Preset, double Custom=2.2,
-    double Desktop=2.2, double Video=2.2, double App=2.2)
+    double Desktop=2.2, double Video=2.2, double App=2.2, int VideoHoldSeconds=5)
 {
     public double Select(double preset,bool playing,bool onDesktop)=>Mode switch{
         DesktopMode.Custom=>Custom,

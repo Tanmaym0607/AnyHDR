@@ -178,6 +178,22 @@ public partial class MainWindow
                     editors[2].Slider.Value=2.4;
                     Check(Curves.Select(0,false,true)==3&&Curves.Select(0,true,true)==2.2&&
                         Curves.Select(0,false,false)==2.4,"Adaptive gamma isolation");
+                    Check(Curves.VideoHoldSeconds==5,"Default gamma delay");
+                    ObserveGammaPlayback(true,100);
+                    ObserveGammaPlayback(false,200);
+                    ObserveGammaPlayback(false,3000);
+                    UpdateGammaCountdown(5199);
+                    Check(SelectedDesktop==2.2&&GammaCountdown.Text.Contains("1 s"),"Pause delay was lost or restarted");
+                    ObserveGammaPlayback(true,5200);
+                    Check(gammaHoldUntil==0&&SelectedDesktop==2.2,"Resume did not cancel countdown");
+                    ObserveGammaPlayback(false,5300);
+                    UpdateGammaCountdown(10300);
+                    desktopFocused=false;
+                    Check(SelectedDesktop==2.4,"App gamma did not resume");
+                    GammaDelay.SelectedIndex=0;
+                    ObserveGammaPlayback(true,10400);
+                    ObserveGammaPlayback(false,10500);
+                    Check(!VideoContext&&Curves.VideoHoldSeconds==0,"Immediate return");
                     Check(editors.All(editor=>editor.Graph.Children.OfType<Polyline>().Single().Points.Count==256),"Adaptive gamma graphs");
                 }
                 if(button.Tag is ColorMethod method)Check(PanelTarget.Method==method&&SelectedDesktop==2.8,"Saved gamma lost");

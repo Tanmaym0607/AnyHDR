@@ -122,6 +122,7 @@ public partial class MainWindow {
         if(!HdrDisplay.Active(display))return "Windows HDR is off";
         if(gammaHdrState!=true||DateTime.UtcNow<gammaStableAt)return "Waiting for the HDR display to stabilize";
         if(nativeGame)return "Protected HDR game";
+        if(AdaptiveDesktop&&holdProtectedVideo)return "Video protection during return delay";
         if(requests.Owners.Contains("local-video")&&localTransfer is VideoTransfer.Pq or VideoTransfer.Hlg)return "Native HDR local video";
         if(requests.Owners.Contains("native-video"))return "Native HDR video";
         if(rtxVideoEligible&&Preferences.SuspendGammaForRtxVideo)return "Eligible RTX Video HDR playback";

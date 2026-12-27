@@ -14,13 +14,51 @@ public partial class MainWindow
     DesktopCurves Curves=>Preferences.GammaProfiles.TryGetValue(DisplayKey,out var curves)?curves:
         new(Custom:SavedPreset>0?SavedPreset:2.2,Desktop:SavedPreset>0?SavedPreset:2.2);
     bool AdaptiveDesktop=>Curves.Mode==DesktopMode.Adaptive;
-    string CurrentContext=>videoPlaying?"Video":desktopFocused?"Desktop Screen":"App/browser";
+    static readonly int[] GammaDelays=[0,3,5,10,30,60];
+    readonly System.Windows.Threading.DispatcherTimer gammaCountdownTimer=new(){Interval=TimeSpan.FromSeconds(1)};
+    long gammaHoldUntil;
+    bool holdProtectedVideo;
+    string? holdDisplay;
+    bool VideoContext=>videoPlaying||gammaHoldUntil!=0;
+    string CurrentContext=>VideoContext?"Video":desktopFocused?"Desktop Screen":"App/browser";
+    void EndGammaHold(){
+        gammaCountdownTimer.Stop();
+        gammaHoldUntil=0;
+        holdProtectedVideo=false;
+        GammaCountdown.Text="";
+    }
+    void ObserveGammaPlayback(bool playing,long now){
+        if(playing||!AdaptiveDesktop)EndGammaHold();
+        else if(videoPlaying&&Curves.VideoHoldSeconds is >0 and <=60){
+            holdDisplay=DisplayKey;
+            holdProtectedVideo=adaptiveVideoRisk||rtxVideoEligible&&Preferences.SuspendGammaForRtxVideo;
+            gammaHoldUntil=now+Curves.VideoHoldSeconds*1000L;
+            UpdateGammaCountdown(now);
+            if(!smokeMode)gammaCountdownTimer.Start();
+        }
+        videoPlaying=playing;
+    }
+    void UpdateGammaCountdown(long now){
+        if(now>=gammaHoldUntil||closing||paused||!AdaptiveDesktop||holdDisplay!=DisplayKey){
+            EndGammaHold();
+            return;
+        }
+        GammaCountdown.Text=$"Returning in {(gammaHoldUntil-now+999)/1000} s";
+    }
+    void GammaDelayChanged(object sender,SelectionChangedEventArgs e){
+        if(initializing||!AdaptiveDesktop||GammaDelay.SelectedIndex<0)return;
+        int seconds=GammaDelays[GammaDelay.SelectedIndex];
+        if(seconds==Curves.VideoHoldSeconds)return;
+        EndGammaHold();
+        SetCurves(Curves with{VideoHoldSeconds=seconds});
+    }
     readonly List<(Slider Slider,TextBox Number,Canvas Graph)> editors=[];
 
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]
     static extern int GetClassNameW(nint window,System.Text.StringBuilder name,int capacity);
     void UpdateContext(){
-        if(!AdaptiveDesktop||videoPlaying)return;
+        if(gammaHoldUntil!=0)UpdateGammaCountdown(Environment.TickCount64);
+        if(!AdaptiveDesktop||VideoContext)return;
         var foreground=PresentationWindow.GetForegroundWindow();
         if(foreground==0)return;
         var name=new System.Text.StringBuilder(64);
@@ -40,6 +78,13 @@ public partial class MainWindow
         }catch(Exception ex){Report(ex);}
     }
     void AddDesktopModes(){
+        GammaDelay.ItemsSource=GammaDelays.Select(s=>s==0?"Immediate":s==60?"1 min":s+" s").ToArray();
+        gammaCountdownTimer.Tick+=(_,_)=>{
+            UpdateGammaCountdown(Environment.TickCount64);
+            if(gammaHoldUntil==0&&!paused&&!closing){
+                try{ApplyDesktop();}catch(Exception ex){Report(ex);}
+            }
+        };
         foreach(var mode in new[]{DesktopMode.Custom,DesktopMode.Adaptive}){
             var button=new Button{Content=mode.ToString(),Tag=mode};
             button.Click+=(_,_)=>SetCurves(Curves with{Mode=mode});
@@ -77,6 +122,9 @@ public partial class MainWindow
     void SyncCurves(){
         var curves=Curves;
         ContextCurves.Visibility=AdaptiveDesktop?Visibility.Visible:Visibility.Collapsed;
+        GammaDelayPanel.Visibility=ContextCurves.Visibility;
+        if(!AdaptiveDesktop||holdDisplay!=DisplayKey)EndGammaHold();
+        GammaDelay.SelectedIndex=Array.IndexOf(GammaDelays,curves.VideoHoldSeconds);
         FixedDesktop.IsEnabled=!AdaptiveDesktop;
         FixedDesktop.Visibility=DesktopCurve.Visibility=CurveLabel.Visibility=AdaptiveDesktop?Visibility.Collapsed:Visibility.Visible;
         if(!AdaptiveDesktop)return;

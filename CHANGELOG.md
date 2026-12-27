@@ -1,3 +1,7 @@
+# AnyHDR 1.1.1
+
+Desktop → Adaptive now keeps the video gamma curve for five seconds after playback pauses or stops. Choose Immediate, 3, 5, 10, 30 or 60 seconds per display. Resuming playback cancels the countdown. The Windows HDR return delay remains separate.
+
 # AnyHDR 1.1.0
 
 ### Better control over bright highlights

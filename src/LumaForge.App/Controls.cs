@@ -88,7 +88,7 @@ public partial class MainWindow {
         box.LostKeyboardFocus+=(_,_)=>Commit(false);
         box.PreviewKeyDown+=(_,e)=>{if(e.Key is Key.Enter or Key.Escape){Commit(e.Key==Key.Escape);e.Handled=true;slider.Focus();}};
     }
-    double SelectedDesktop=>Curves.Select(SavedPreset,videoPlaying,desktopFocused);
+    double SelectedDesktop=>Curves.Select(SavedPreset,VideoContext,desktopFocused);
     string DesktopText=>SelectedDesktop switch{0=>"Default",_=>SelectedDesktop.ToString("0.00")};
     void Resume(object sender,RoutedEventArgs e){videoHeld=false;stoppedSessions.Clear();suppressedGames.Clear();paused=manualSuppressed=false;desktop.Invalidate();Status.Text="Automation resumed.";_ = Tick();}
     internal string CheckShortcuts(){
@@ -196,7 +196,7 @@ public partial class MainWindow {
             var owner=BrowserPolicy.MediaPlayback(Preferences,name,power);
             if(owner!=null&&(BrowserPolicy.Identify(name) is not {} browser||!companionBrowsers.Contains(browser)))owners.Add(owner);
         }
-        videoPlaying=anyPlaying;
+        ObserveGammaPlayback(anyPlaying,Environment.TickCount64);
         ObservePlayback(anyPlaying,now,localRequest||owners.Any(x=>x!=null));
         UpdateProbe(signals,power,now,owners.Contains("native-video"));
         requests.Set("local-video",!videoHeld&&localRequest,now);

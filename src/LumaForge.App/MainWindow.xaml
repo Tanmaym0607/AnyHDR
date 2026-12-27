@@ -280,6 +280,11 @@
     </DockPanel>
     
     <UniformGrid x:Name="ContextCurves" Columns="3" Visibility="Collapsed"/>
+    <WrapPanel x:Name="GammaDelayPanel" Visibility="Collapsed" Margin="4,8,0,4">
+      <TextBlock Text="Return to app or desktop gamma after playback pauses" VerticalAlignment="Center" Margin="0,0,12,0"/>
+      <ComboBox x:Name="GammaDelay" Width="120" AutomationProperties.Name="Video gamma return delay" SelectionChanged="GammaDelayChanged"/>
+      <TextBlock x:Name="GammaCountdown" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="#92E3EA"/>
+    </WrapPanel>
     <TextBlock x:Name="CurveLabel" Foreground="#99AEB4" Margin="0,0,0,5"/>
     <Canvas x:Name="DesktopCurve" Height="94" Background="#101B21" SizeChanged="DesktopSizeChanged" ClipToBounds="True"/>
     <StackPanel x:Name="RecoveryOptions" Visibility="Collapsed">
