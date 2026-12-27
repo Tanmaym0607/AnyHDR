@@ -93,8 +93,9 @@ public sealed class Settings
         if(Tone==null||!Enum.IsDefined(GlobalVideo)||string.IsNullOrWhiteSpace(EmergencyKey)||string.IsNullOrWhiteSpace(ToggleKey))throw new InvalidDataException("Invalid preferences");
         Tone.Validate();
         foreach(var curves in GammaProfiles.Values)
-            if(!Enum.IsDefined(curves.Mode)||new[]{curves.Custom,curves.Desktop,curves.Video,curves.App}
-                .Any(g=>!double.IsFinite(g)||g<1||g>6))throw new InvalidDataException("Invalid desktop curves");
+            if(!Enum.IsDefined(curves.Mode)||!double.IsFinite(curves.Custom)||curves.Custom is <1 or >6||
+                new[]{curves.Desktop,curves.Video,curves.App}
+                .Any(g=>!double.IsFinite(g)||g!=0&&(g<1||g>6)))throw new InvalidDataException("Invalid desktop curves");
         foreach(var look in CustomLooks.Values)look.Validate();
         foreach(var game in Profiles??[]){
             if(game?.Mode!=ConversionMode.Automatic)continue;

@@ -91,7 +91,7 @@ public partial class MainWindow {
         if(DesktopCurve==null||CurveLabel==null||DesktopButtons==null)return;
         var request=RequestedColor;
         if(AdaptiveDesktop){
-            foreach(var editor in editors)Draw(true,editor.Graph,null,editor.Slider.Value);
+            foreach(var editor in editors)Draw(true,editor.Graph,null,CurveGamma(editor.Slider.Value));
         }else Draw(true,DesktopCurve,CurveLabel,SelectedDesktop);
         GameColorCurve.Visibility=GameCurveLabel.Visibility=request.Method==ColorMethod.Fixed?Visibility.Collapsed:Visibility.Visible;
         if(request.Method!=ColorMethod.Fixed)Draw(false,GameColorCurve,GameCurveLabel);

@@ -72,17 +72,18 @@ public partial class MainWindow {
         Preferences.RtxConfigured=Configured.IsChecked==true;Preferences.NativeBattery=NativeBattery.IsChecked==true;Preferences.ProtectUnknownVideo=ProtectVideo.IsChecked==true;Preferences.BackgroundVideo=BackgroundPlayback.IsChecked==true;
         UpdateVideos(ReadVideoPower());SyncVideoState();Save();if(!smokeMode)_=Tick();
     }
-    void BindNumber(TextBox box,Slider slider,Action<double>? commit=null){
+    void BindNumber(TextBox box,Slider slider,Action<double>? commit=null,bool allowDefault=false){
         string? original=null;
         void Commit(bool cancel){
             if(original==null)return;
             cancel|=original==box.Text;
             original=null;
-            if(!cancel&&double.TryParse(box.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out double value)&&double.IsFinite(value)){
-                var step=slider.TickFrequency;double v=Math.Round(Math.Clamp(Math.Round(value/step)*step,slider.Minimum,slider.Maximum),4);
+            if(!cancel&&allowDefault&&string.IsNullOrWhiteSpace(box.Text))slider.Value=DefaultPosition;
+            else if(!cancel&&double.TryParse(box.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out double value)&&double.IsFinite(value)){
+                var step=slider.TickFrequency;double v=Math.Round(Math.Clamp(Math.Round(value/step)*step,allowDefault?1:slider.Minimum,slider.Maximum),4);
                 if(slider.Value!=v)slider.Value=v;else commit?.Invoke(v);
             }
-            box.Text=box==GameNumber&&gamma<0?"Bypass":box==GameNumber&&gamma==0?"sRGB":box==DesktopNumber&&SelectedDesktop<=0?DesktopText:slider.Value.ToString("0.00");
+            box.Text=allowDefault&&CurveGamma(slider.Value)==0?"":box==GameNumber&&gamma<0?"Bypass":box==GameNumber&&gamma==0?"sRGB":box==DesktopNumber&&SelectedDesktop<=0?DesktopText:slider.Value.ToString("0.00");
         }
         box.GotKeyboardFocus+=(_,_)=>{original=box.Text;box.SelectAll();};
         box.LostKeyboardFocus+=(_,_)=>Commit(false);

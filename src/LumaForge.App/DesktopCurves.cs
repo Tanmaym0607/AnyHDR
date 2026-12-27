@@ -52,7 +52,7 @@ public partial class MainWindow
         EndGammaHold();
         SetCurves(Curves with{VideoHoldSeconds=seconds});
     }
-    readonly List<(Slider Slider,TextBox Number,Canvas Graph)> editors=[];
+    readonly List<(Slider Slider,TextBox Number,Canvas Graph,System.Windows.Controls.ComboBox Picker)> editors=[];
 
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]
     static extern int GetClassNameW(nint window,System.Text.StringBuilder name,int capacity);
@@ -95,22 +95,40 @@ public partial class MainWindow
             var panel=new StackPanel{Margin=new Thickness(4)};
             var label=new TextBlock{Text=name,FontWeight=FontWeights.SemiBold};
             var number=new TextBox{Width=74,HorizontalAlignment=System.Windows.HorizontalAlignment.Left};
-            var slider=new Slider{Minimum=1,Maximum=6,TickFrequency=.05,SmallChange=.05,LargeChange=.1,
+            var picker=new System.Windows.Controls.ComboBox{MinWidth=145,Margin=new Thickness(0,0,4,0)};
+            System.Windows.Automation.AutomationProperties.SetName(picker,name+" gamma preset");
+            foreach(double preset in ToneMapping.Presets)
+                picker.Items.Add(preset==0?"Windows default":preset.ToString("0.0"));
+            picker.Items.Add("Custom");
+            var slider=new Slider{Minimum=DefaultPosition,Maximum=6,TickFrequency=.05,SmallChange=.05,LargeChange=.1,
                 IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,Margin=new Thickness(0,6,0,10)};
             var graph=new Canvas{Height=94,ClipToBounds=true,Background=DesktopCurve.Background};
             graph.SizeChanged+=DesktopSizeChanged;
             System.Windows.Automation.AutomationProperties.SetName(number,name+" gamma");
             System.Windows.Automation.AutomationProperties.SetName(slider,name+" gamma slider");
             panel.Children.Add(label);
-            panel.Children.Add(number);
+            var row=new WrapPanel();
+            row.Children.Add(picker);
+            row.Children.Add(number);
+            panel.Children.Add(row);
             panel.Children.Add(slider);
             panel.Children.Add(graph);
-            editors.Add((slider,number,graph));
+            editors.Add((slider,number,graph,picker));
             ContextCurves.Children.Add(panel);
-            BindNumber(number,slider);
+            BindNumber(number,slider,allowDefault:true);
+            picker.SelectionChanged+=(_,_)=>{
+                if(initializing||!AdaptiveDesktop||picker.SelectedIndex<0)return;
+                if(picker.SelectedIndex==ToneMapping.Presets.Length){
+                    if(slider.Value==DefaultPosition)slider.Value=2.2;
+                    number.Focus();
+                    number.SelectAll();
+                    return;
+                }
+                slider.Value=Math.Max(DefaultPosition,ToneMapping.Presets[picker.SelectedIndex]);
+            };
             slider.ValueChanged+=(_,e)=>{
                 if(initializing||!AdaptiveDesktop)return;
-                double value=Math.Round(e.NewValue,2);
+                double value=CurveGamma(e.NewValue);
                 SetCurves(index switch{
                     0=>Curves with{Desktop=value},
                     1=>Curves with{Video=value},
@@ -119,6 +137,9 @@ public partial class MainWindow
             };
         }
     }
+    // One extra tick below 1.00 selects Windows calibration. Persist zero for identity.
+    const double DefaultPosition=.95;
+    static double CurveGamma(double position)=>position<1-.001?0:Math.Round(position,2);
     void SyncCurves(){
         var curves=Curves;
         ContextCurves.Visibility=AdaptiveDesktop?Visibility.Visible:Visibility.Collapsed;
@@ -131,8 +152,10 @@ public partial class MainWindow
         double[] values=[curves.Desktop,curves.Video,curves.App];
         for(int i=0;i<editors.Count;i++){
             var editor=editors[i];
-            editor.Slider.Value=values[i];
-            editor.Number.Text=values[i].ToString("0.00");
+            int preset=Array.IndexOf(ToneMapping.Presets,values[i]);
+            editor.Picker.SelectedIndex=preset<0?ToneMapping.Presets.Length:preset;
+            editor.Slider.Value=Math.Max(DefaultPosition,values[i]);
+            editor.Number.Text=values[i]==0?"":values[i].ToString("0.00");
         }
         ColorHelp.Text="Video takes priority over the foreground app. Each curve applies to the whole display."+
             (values.Max()>3?" Gamma above 3 can hide shadow detail.":"");

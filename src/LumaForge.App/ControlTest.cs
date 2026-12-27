@@ -178,6 +178,15 @@ public partial class MainWindow
                     editors[2].Slider.Value=2.4;
                     Check(Curves.Select(0,false,true)==3&&Curves.Select(0,true,true)==2.2&&
                         Curves.Select(0,false,false)==2.4,"Adaptive gamma isolation");
+                    var videoEditor=editors[1];
+                    videoEditor.Picker.SelectedIndex=0;
+                    Check(Curves.Video==0&&Curves.App==2.4&&Curves.Desktop==3,"Windows default leaked across curves");
+                    videoEditor.Slider.Value=1;
+                    Check(Curves.Video==1,"Lost numeric gamma minimum");
+                    videoEditor.Slider.Value=videoEditor.Slider.Minimum;
+                    Check(Curves.Video==0&&videoEditor.Picker.SelectedIndex==0&&videoEditor.Number.Text=="","Left endpoint");
+                    videoEditor.Picker.SelectedIndex=2;
+                    Check(Curves.Video==2.2,"Restore video gamma");
                     Check(Curves.VideoHoldSeconds==5,"Default gamma delay");
                     ObserveGammaPlayback(true,100);
                     ObserveGammaPlayback(false,200);
